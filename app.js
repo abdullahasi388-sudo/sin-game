@@ -1,0 +1,194 @@
+'use strict';
+/* ===== التخزين ===== */
+const mem = {};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? (mem[k] ?? d) : JSON.parse(v); } catch (e) { return mem[k] ?? d; } },
+  set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const USED = 'sinGameUsed_v3', GAME = 'sinGameState_v3';
+const LEVELS = [100, 200, 300, 400, 500];
+const TOTAL = DB.reduce((n, c) => n + LEVELS.reduce((m, l) => m + c.q[l].length, 0), 0);
+const GROUPS = [['إسلاميات', 0, 13], ['كرة ورياضة', 13, 18], ['جغرافيا وتاريخ', 18, 25], ['ثقافة وعلوم', 25, 33], ['ترفيه ومنوعات', 33, 40]];
+
+/* ===== نظام عدم التكرار =====
+   السؤال يُسحب لحظة فتح الخانة ويُسجل مستخدماً قبل أن يظهر، فلا يرجع أبداً
+   حتى لو أُعيد تحميل الصفحة. لا توجد إعادة تعبئة تلقائية. */
+const used = () => new Set(store.get(USED, []));
+const unused = (cat, level) => {
+  const u = used(), c = DB.find(x => x.cat === cat);
+  return (level ? [level] : LEVELS).flatMap(l => c.q[l]).filter(x => !u.has(x.q));
+};
+function draw(cat, level) {
+  // نفس المستوى أولاً، وإذا خلص فأقرب مستوى له من نفس الفئة
+  const order = [...LEVELS].sort((a, b) => Math.abs(a - level) - Math.abs(b - level));
+  for (const l of order) {
+    const pool = unused(cat, l);
+    if (pool.length) {
+      const x = pool[Math.floor(Math.random() * pool.length)];
+      store.set(USED, [...used(), x.q]);
+      return x;
+    }
+  }
+  return null;
+}
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/* ===== تلميح أول حرف: بدون «ال» التعريف ===== */
+function firstLetter(ans, options = []) {
+  // إذا أغلب الخيارات تبدأ بنفس الكلمة (عام الفيل، عام الحزن...) نتخطاها حتى يفيد التلميح
+  const w = ans.split(' ')[0], rest = ans.slice(w.length + 1);
+  if (rest.length > 2 && options.filter(x => x.split(' ')[0] === w).length >= 3) ans = rest;
+  let s = ans.replace(/[\u064B-\u0652\u0670]/g, '').replace(/^(سورة|آية)\s+/, '').trim();
+  s = s.replace(/^ال(?=.{2})/, '');
+  if (/^\d/.test(s)) return { label: 'يبدأ بالرقم', ch: s[0] };
+  return { label: 'أول حرف', ch: s[0] };
+}
+
+/* ===== الحالة ===== */
+const fresh = () => ({ phase: 'setup', count: 2, names: ['الفريق الأول', 'الفريق الثاني', 'الفريق الثالث', 'الفريق الرابع'], cats: [], teams: [], turn: 0, done: {}, open: null });
+let S = Object.assign(fresh(), store.get(GAME, {}));
+S.cats = S.cats.filter(c => DB.some(d => d.cat === c));
+const save = () => store.set(GAME, S);
+const app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const nameOf = (t, i) => t.name.trim() || 'الفريق ' + (i + 1);
+
+const ART = `<svg class="art" viewBox="0 0 560 300" role="img" aria-label="حرفا السين والجيم على بلاطتين">
+<defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#23c0ba"/><stop offset="1" stop-color="#0f9492"/></linearGradient><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ee4a62"/><stop offset="1" stop-color="#c02341"/></linearGradient></defs>
+<g transform="translate(395 150) rotate(6)"><path d="M-105-93h210v210h-210z" fill="#053a40"/><rect x="-105" y="-105" width="210" height="210" rx="18" fill="url(#g1)"/><path d="M-60-60H60V60H-60zM0-85L85 0 0 85-85 0z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="4"/><text y="42" text-anchor="middle" font-family="Lalezar,Tahoma" font-size="190" fill="#fff">س</text></g>
+<g transform="translate(160 158) rotate(-8)"><path d="M-105-93h210v210h-210z" fill="#053a40"/><rect x="-105" y="-105" width="210" height="210" rx="18" fill="url(#g2)"/><path d="M-60-60H60V60H-60zM0-85L85 0 0 85-85 0z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="4"/><text y="22" text-anchor="middle" font-family="Lalezar,Tahoma" font-size="190" fill="#fff">ج</text></g></svg>`;
+const CO = 'برمجة وتطوير عبدالله العاصي <a href="tel:05362526205" dir="ltr">05362526205</a>';
+
+/* ===== الشاشات ===== */
+function setupView() {
+  const seen = used(), u = DB.reduce((n, c) => n + LEVELS.reduce((m, l) => m + c.q[l].filter(x => seen.has(x.q)).length, 0), 0), ready = S.cats.length === 6;
+  return `<header class="hero"><div><h1>سين جيم</h1><p>${DB.length} فئة و${TOTAL} سؤال. كل سؤال يطلع مرة وحدة وما يرجع.</p></div>${ART}</header>
+<section class="setup"><div class="wrap"><h2>الفرق</h2><div class="teams"><div class="seg" role="group" aria-label="عدد الفرق">${[2, 3, 4].map(n => `<button id="n${n}" data-a="count" data-v="${n}" aria-pressed="${S.count === n}">${n}</button>`).join('')}</div>
+${S.names.slice(0, S.count).map((n, i) => `<label>اسم الفريق ${i + 1}<input id="name${i}" data-name="${i}" maxlength="24" value="${esc(n)}"></label>`).join('')}</div>
+<div class="row"><h2>اختاروا 6 فئات</h2><div><button id="rnd" data-a="random">اختيار عشوائي</button> <button id="clr" data-a="clear" ${S.cats.length ? '' : 'disabled'}>مسح</button></div></div>
+${GROUPS.map(([g, a, b]) => `<h3>${g}</h3><div class="cats">${DB.slice(a, b).map((c, i) => {
+    const on = S.cats.includes(c.cat), left = unused(c.cat).length;
+    return `<button class="cat" id="c${a + i}" data-a="cat" data-v="${a + i}" aria-pressed="${on}" ${left < 5 || (ready && !on) ? 'disabled' : ''}>${c.cat}<small>${left < 5 ? 'خلصت أسئلتها' : 'باقي ' + left + ' سؤال'}</small></button>`;
+  }).join('')}</div>`).join('')}
+<p class="left">انسحب ${u} سؤال من أصل ${TOTAL}، وما راح يرجعون.</p><p class="co">${CO}</p></div></section>
+<div class="go"><div><span>${S.cats.length} من 6 فئات</span><button id="start" class="red" data-a="start" ${ready ? '' : 'disabled'}>ابدأ اللعبة</button></div></div>`;
+}
+function boardView() {
+  return `<header class="top"><h1>سين جيم</h1><button id="quit" data-a="quit">إنهاء اللعبة</button></header>
+<section class="score">${S.teams.map((t, i) => `<div class="team ${i === S.turn ? 'on' : ''}"><small>${i === S.turn ? 'الدور عليهم' : ''}</small><input id="t${i}" data-team="${i}" maxlength="24" aria-label="اسم الفريق ${i + 1}" value="${esc(t.name)}"><div><button id="m${i}" data-a="adj" data-v="${i},-100" aria-label="نقّص 100 من ${esc(nameOf(t, i))}">−</button><span class="big">${t.score}</span><button id="p${i}" data-a="adj" data-v="${i},100" aria-label="زوّد 100 إلى ${esc(nameOf(t, i))}">+</button></div></div>`).join('')}</section>
+<section class="board">${S.cats.map((c, ci) => `<div class="col"><h2>${c}</h2>${LEVELS.map(l => { const k = ci + '-' + l, d = S.done[k]; return `<button class="cell" id="k${k}" data-a="open" data-v="${k}" ${d ? 'disabled' : ''} aria-label="${c} ${l} نقطة${d ? '، انتهى' : ''}">${d ? '' : l}</button>`; }).join('')}</div>`).join('')}</section><footer>${CO}</footer>`;
+}
+// التبديل مسموح فقط إذا بقي عدد كافٍ لبقية خانات الفئة
+const canSwap = () => { const ci = S.cats.indexOf(S.open.cat); const need = LEVELS.filter(l => !S.done[ci + '-' + l]).length; return unused(S.open.cat).length > need; };
+function questionView() {
+  const o = S.open, t = S.teams[S.turn], h = firstLetter(o.a, o.options), life = (k, txt) => `<button id="L${k}" data-a="life" data-v="${k}" ${t.life[k] || o.show ? 'disabled' : ''}>${txt}</button>`;
+  return `<section class="q"><header class="qh"><div><h2>${o.cat}، ${o.level} نقطة</h2><p>الدور على ${esc(nameOf(t, S.turn))}</p></div><button id="time" data-a="pause" aria-label="المؤقت، اضغط للإيقاف أو التشغيل"></button></header>
+<div class="card">${o.show ? `<p class="sm">${o.q}</p><p class="ans">${o.a}</p>` : `<p class="txt">${o.q}</p>${o.hint ? `<div class="hint">${h.label}<b>${h.ch}</b></div>` : ''}${o.opts ? `<div class="opts">${o.opts.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`}
+${o.call > 0 && !o.show ? `<div class="call"><h2>اتصال بصديق</h2><span class="big" id="callT">${o.call}</span><button id="endcall" data-a="endcall">إنهاء المكالمة</button></div>` : ''}</div>
+<div><div class="tools">${life('call', 'اتصال بصديق')}${life('opts', 'خيارات')}${life('hint', 'أول حرف')}<button id="swap" data-a="swap" ${o.show || !canSwap() ? 'disabled' : ''}>بدّل السؤال</button><button id="show" data-a="show">${o.show ? 'رجوع للسؤال' : 'كشف الجواب'}</button></div>
+<div class="who"><h3>منو جاوب صح؟</h3><div>${S.teams.map((x, i) => `<button id="w${i}" data-a="win" data-v="${i}" aria-pressed="${o.win === i}">${esc(nameOf(x, i))}</button>`).join('')}<button id="w-1" data-a="win" data-v="-1" aria-pressed="${o.win === -1}">محد جاوب</button><button id="next" class="red" data-a="next" ${o.win === null ? 'disabled' : ''}>التالي</button></div></div></div></section>`;
+}
+function endView() {
+  const r = S.teams.map((t, i) => ({ n: nameOf(t, i), s: t.score })).sort((a, b) => b.s - a.s), top = r.filter(x => x.s === r[0].s);
+  return `<section class="end"><p class="sm">${top.length > 1 ? 'تعادل بين' : 'الفريق الفائز'}</p><h1>${top.map(x => esc(x.n)).join(' و')}</h1><ol>${r.map(x => `<li class="${x.s === r[0].s ? 'win' : ''}"><span>${esc(x.n)}</span><span>${x.s} نقطة</span></li>`).join('')}</ol><button id="again" class="red" data-a="again">جولة جديدة بأسئلة جديدة</button></section><footer>${CO}</footer>`;
+}
+function render(top) {
+  const f = document.activeElement?.id;
+  app.innerHTML = S.phase === 'setup' ? setupView() : S.phase === 'ended' ? endView() : S.open ? questionView() : boardView();
+  if (S.open) paintTime();
+  if (top) scrollTo(0, 0);
+  if (f) document.getElementById(f)?.focus({ preventScroll: true });
+  save();
+}
+
+/* ===== المؤقت والصوت ===== */
+function paintTime() {
+  const el = document.getElementById('time'), o = S.open;
+  if (!el) return;
+  el.textContent = o.paused ? 'Ⅱ' : o.time;
+  el.style.setProperty('--p', o.time / 60 * 100 + '%');
+  el.classList.toggle('end', o.time <= 10);
+}
+setInterval(() => {
+  const o = S.open;
+  if (!o || o.show || o.paused || document.querySelector('dialog[open]')) return;
+  if (o.call > 0) {
+    if (--o.call === 0) { beep(300, .5); render(); }
+    else { document.getElementById('callT').textContent = o.call; save(); }
+  } else if (o.time > 0) { o.time--; paintTime(); save(); if (o.time === 0) beep(200, .6); }
+}, 1000);
+let ctx;
+function beep(f, d, to) {
+  try {
+    ctx ??= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume();
+    const o = ctx.createOscillator(), g = ctx.createGain(), n = ctx.currentTime;
+    o.connect(g); g.connect(ctx.destination); o.frequency.setValueAtTime(f, n);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, n + .12);
+    g.gain.setValueAtTime(.3, n); g.gain.exponentialRampToValueAtTime(.01, n + d); o.start(n); o.stop(n + d);
+  } catch (e) {}
+}
+
+/* ===== الأوامر ===== */
+function ask(text, yes) {
+  const d = document.getElementById('ask');
+  document.getElementById('askText').textContent = text;
+  document.getElementById('askYes').onclick = () => { d.close(); yes(); };
+  document.getElementById('askNo').onclick = () => d.close();
+  d.showModal();
+}
+const newOpen = (cat, level, key, x) => ({ cat, level, key, q: x.q, a: x.a, options: x.options, time: 60, show: false, win: null, opts: null, hint: false, call: 0, paused: false });
+const A = {
+  count(v) { S.count = +v; },
+  cat(v) { const c = DB[v].cat; S.cats = S.cats.includes(c) ? S.cats.filter(x => x !== c) : S.cats.length < 6 ? [...S.cats, c] : S.cats; },
+  random() { S.cats = shuffle(DB.map(c => c.cat).filter(c => unused(c).length >= 5)).slice(0, 6); },
+  clear() { S.cats = []; },
+  start() {
+    S.cats = S.cats.filter(c => unused(c).length >= 5);
+    if (S.cats.length !== 6) return;
+    S.teams = S.names.slice(0, S.count).map(name => ({ name, score: 0, life: {} }));
+    S.turn = 0; S.done = {}; S.open = null; S.phase = 'playing'; return true;
+  },
+  quit() { ask('تنهون اللعبة وترجعون للبداية؟ النقاط راح تنمسح.', () => { S.phase = 'setup'; S.open = null; S.cats = []; render(true); }); },
+  adj(v) { const [i, d] = v.split(',').map(Number); S.teams[i].score += d; },
+  open(v) {
+    const [ci, l] = v.split('-').map(Number), x = draw(S.cats[ci], l);
+    S.done[v] = true;
+    if (x) { S.open = newOpen(S.cats[ci], l, v, x); beep(600, .5, 1200); }
+    return true;
+  },
+  swap() {
+    if (!canSwap()) return;
+    const o = S.open, x = draw(o.cat, o.level);
+    if (x) { S.open = newOpen(o.cat, o.level, o.key, x); beep(500, .4, 900); }
+  },
+  life(k) { const t = S.teams[S.turn], o = S.open; if (t.life[k]) return; t.life[k] = true; if (k === 'call') o.call = 30; if (k === 'hint') o.hint = true; if (k === 'opts') o.opts = shuffle(o.options); },
+  endcall() { S.open.call = 0; },
+  pause() { S.open.paused = !S.open.paused; },
+  show() { S.open.show = !S.open.show; },
+  win(v) { S.open.win = +v; S.open.show = true; },
+  next() {
+    const o = S.open; if (o.win === null) return;
+    if (o.win >= 0) S.teams[o.win].score += o.level;
+    S.open = null;
+    if (Object.keys(S.done).length >= S.cats.length * LEVELS.length) { S.phase = 'ended'; beep(500, .8, 1400); }
+    else S.turn = (S.turn + 1) % S.teams.length;
+    return true;
+  },
+  again() { S.phase = 'setup'; S.cats = []; return true; }
+};
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (b && !b.disabled) render(A[b.dataset.a](b.dataset.v) === true);
+});
+app.addEventListener('input', e => {
+  const d = e.target.dataset;
+  if (d.name) S.names[d.name] = e.target.value;
+  if (d.team) S.teams[d.team].name = e.target.value;
+  save();
+});
+render();
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && self === top) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// للمطور فقط: تصفير سجل الأسئلة من الكونسول
+window.resetUsedQuestions = () => { store.set(USED, []); render(); };
