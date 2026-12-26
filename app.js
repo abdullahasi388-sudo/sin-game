@@ -79,7 +79,8 @@ function boardView() {
 <section class="board">${S.cats.map((c, ci) => `<div class="col"><h2>${c}</h2>${LEVELS.map(l => { const k = ci + '-' + l, d = S.done[k]; return `<button class="cell" id="k${k}" data-a="open" data-v="${k}" ${d ? 'disabled' : ''} aria-label="${c} ${l} نقطة${d ? '، انتهى' : ''}">${d ? '' : l}</button>`; }).join('')}</div>`).join('')}</section><footer>${CO}</footer>`;
 }
 // التبديل مسموح فقط إذا بقي عدد كافٍ لبقية خانات الفئة
-const canSwap = () => { const ci = S.cats.indexOf(S.open.cat); const need = LEVELS.filter(l => !S.done[ci + '-' + l]).length; return unused(S.open.cat).length > need; };
+// تبديل السؤال: مرة وحدة لكل فريق بكل اللعبة
+const canSwap = () => { if (S.teams[S.turn].life.swap) return false; const ci = S.cats.indexOf(S.open.cat); const need = LEVELS.filter(l => !S.done[ci + '-' + l]).length; return unused(S.open.cat).length > need; };
 function questionView() {
   const o = S.open, t = S.teams[S.turn], h = firstLetter(o.a, o.options), life = (k, txt) => `<button id="L${k}" data-a="life" data-v="${k}" ${t.life[k] || o.show ? 'disabled' : ''}>${txt}</button>`;
   return `<section class="q"><header class="qh"><div><h2>${o.cat}، ${o.level} نقطة</h2><p>الدور على ${esc(nameOf(t, S.turn))}</p></div><button id="time" data-a="pause" aria-label="المؤقت، اضغط للإيقاف أو التشغيل"></button></header>
@@ -158,6 +159,7 @@ const A = {
   },
   swap() {
     if (!canSwap()) return;
+    S.teams[S.turn].life.swap = true;
     const o = S.open, x = draw(o.cat, o.level);
     if (x) { S.open = newOpen(o.cat, o.level, o.key, x); beep(500, .4, 900); }
   },
