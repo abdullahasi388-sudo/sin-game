@@ -1,0 +1,188 @@
+// يولد صور SVG للأعلام والخرائط والجوازات والألغاز الصورية، ويكتب q13.txt
+// يحتاج الحزم: @twemoji/svg world-atlas topojson-client d3-geo   (NODE_PATH)
+const fs = require('fs'), path = require('path'), out = p => path.join(__dirname, '..', p);
+const tw = path.dirname(require.resolve('@twemoji/svg/package.json'));
+const topo = require('topojson-client'), g = require('d3-geo'), W = require('world-atlas/countries-50m.json');
+const C = {}, N = {}; for (const l of fs.readFileSync(__dirname + '/countries.txt', 'utf8').trim().split('\n')) { const [c, n, a, al] = l.split('|'); C[c] = { n, a, al }; N[n] = a; }
+let seed = 7; const rnd = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 2147483648 * n); };
+const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const code = e => { let c = [...e].map(x => x.codePointAt(0).toString(16)); if (!c.includes('200d')) c = c.filter(x => x !== 'fe0f'); return c.join('-'); };
+let uid = 0;
+const emo = e => { const f = `${tw}/${code(e)}.svg`; if (!fs.existsSync(f)) throw Error('إيموجي ' + e + ' ' + code(e)); const k = 'z' + uid++; return fs.readFileSync(f, 'utf8').replace(/^<svg[^>]*>|<\/svg>$/g, '').replace(/id="([^"]+)"/g, `id="${k}$1"`).replace(/url\(#/g, `url(#${k}`).replace(/href="#/g, `href="#${k}`); };
+const at = (e, x, y, s) => `<g transform="translate(${x} ${y}) scale(${s / 36})">${emo(e)}</g>`;
+const svg = (w, h, b, bg = '') => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${bg ? `<rect width="${w}" height="${h}" fill="${bg}"/>` : ''}${b}</svg>`;
+const T = []; let dir, k;
+const cat = (n, d, head) => { T.push('@' + n, ...(head ? [head] : [])); dir = d; k = 0; if (d) fs.mkdirSync(out('pics/' + d), { recursive: true }); };
+const put = (s, line) => { if (k && k % 8 === 0) T.push('#'); k++; if (s) fs.writeFileSync(out(`pics/${dir}/${String(k).padStart(2, '0')}.svg`), s); T.push(line); };
+const list = s => s.trim().split(/\s+/);
+
+/* أعلام */
+cat('أعلام', 'flags', '!pic flags علم أي دولة هذا؟');
+for (const c of list(`iq sa tr us jp br ca gb  fr de it es ps eg kr cn  qa ae ma dz lb sy gr ch  se no pt ar in au mx za  jo kw hr is np lk al kg`)) {
+  const e = String.fromCodePoint(...[...c].map(x => 0x1F1E6 + x.charCodeAt(0) - 97)); const syria = `<clipPath id="r"><rect width="720" height="520" rx="80"/></clipPath><g clip-path="url(#r)"><rect width="720" height="520" fill="#fff"/><rect width="720" height="173" fill="#007a3d"/><rect y="347" width="720" height="173" fill="#111"/>${[180, 360, 540].map(x => `<path transform="translate(${x} 262)" fill="#ce1126" d="M0-62 15-19H59L23 8 36 50 0 24-36 50-23 8-59-19H-15Z"/>`).join('')}</g>`; // علم سوريا الحالي
+  put(svg(720, 520, c === 'sy' ? syria : at(e, 0, -100, 720)), `|${C[c].a}|${C[c].al}`);
+}
+/* خرائط */
+const F = topo.feature(W, W.objects.countries).features;
+cat('خرائط', 'maps', '!pic maps ما الدولة الملوّنة بالأحمر؟');
+for (const c of list(`it eg sa us au br in iq  tr fr es ca cn ru jp ir  dz ly gb de ar mx se gr  ye om sd pk ma ua za pl  mg mz kz co et mm uz py`)) {
+  const f = F.find(x => x.id === C[c].n); if (!f) throw Error('خريطة ' + c);
+  let main = f; if (f.geometry.type === 'MultiPolygon') { const ps = f.geometry.coordinates.map(p => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: p } })); main = ps.sort((a, b) => g.geoArea(b) - g.geoArea(a))[0]; if (['jp', 'gb', 'gr'].includes(c)) main = f; }
+  const ce = g.geoCentroid(main), wide = ['ru', 'ca', 'us', 'cn'].includes(c) ? 60 : 150;
+  const pr = g.geoAzimuthalEqualArea().rotate([-ce[0], -ce[1]]).fitExtent([[wide * 1.35, wide], [720 - wide * 1.35, 520 - wide]], main).clipExtent([[-5, -5], [725, 525]]).precision(.5), P = g.geoPath(pr).digits(0);
+  const near = F.map(x => { const d = P(x); return d ? `<path d="${d}" fill="${x === f ? '#d42b48' : '#f4ead2'}"/>` : ''; }).join('');
+  put(svg(720, 520, `<g stroke="#8a7f68" stroke-width="1.2" stroke-linejoin="round">${near}</g>`, '#a9dbe3'), `|${C[c].a}|${C[c].al}`);
+}
+/* جوازات: غلاف مرسوم بلون الجواز وكتابته */
+cat('جوازات', 'pass', '!pic pass جواز سفر أي دولة هذا؟');
+const PS = `eg|#17402a|جمهورية ... العربية;جواز سفر
+sa|#0f5132|المملكة العربية ...;جواز سفر
+us|#1b2a4e|PASSPORT;United States of ...
+gb|#14213d|United Kingdom of ...;PASSPORT
+fr|#6b1a2a|UNION EUROPÉENNE;RÉPUBLIQUE ...;PASSEPORT
+tr|#7b1f2b|... CUMHURİYETİ;PASAPORT
+jp|#8b1c2c|日本国;旅券
+de|#6b1a2a|EUROPÄISCHE UNION;BUNDESREPUBLIK ...;REISEPASS
+#it|#6b1a2a|UNIONE EUROPEA;REPUBBLICA ...;PASSAPORTO
+es|#6b1a2a|UNIÓN EUROPEA;REINO DE ...;PASAPORTE
+br|#1c2f5e|REPÚBLICA FEDERATIVA;DO ...;PASSAPORTE
+cn|#7a1722|中华人民共和国;护照
+ru|#7a1f2a|РОССИЙСКАЯ ФЕДЕРАЦИЯ;ПАСПОРТ
+ca|#16243f|PASSPORT;PASSEPORT
+in|#16243f|भारत गणराज्य;पासपोर्ट;REPUBLIC OF ...
+jo|#13294b|المملكة ... الهاشمية;جواز سفر
+#kr|#1c2f4e|대한민국;여권
+gr|#6b1a2a|ΕΥΡΩΠΑΪΚΗ ΕΝΩΣΗ;ΕΛΛΗΝΙΚΗ ΔΗΜΟΚΡΑΤΙΑ;ΔΙΑΒΑΤΗΡΙΟ
+ch|#c8202f|Schweizer Pass;Passeport suisse;Passaporto svizzero
+pt|#6b1a2a|UNIÃO EUROPEIA;PASSAPORTE
+nl|#6b1a2a|EUROPESE UNIE;KONINKRIJK DER ...;PASPOORT
+se|#6b1a2a|EUROPEISKA UNIONEN;PASS
+ar|#1b2a4e|REPÚBLICA ...;MERCOSUR;PASAPORTE
+ma|#17402a|المملكة ...;ⵜⴰⴳⵍⴷⵉⵜ;جواز سفر
+#th|#6e1b2b|ประเทศไทย;หนังสือเดินทาง
+pl|#6b1a2a|UNIA EUROPEJSKA;RZECZPOSPOLITA ...;PASZPORT
+fi|#6b1a2a|EUROOPAN UNIONI;PASSI • PASS
+ir|#6b1a2a|جمهوری اسلامی ...;گذرنامه
+ua|#1b2f5e|УКРАЇНА;ПАСПОРТ
+dk|#6b1a2a|DEN EUROPÆISKE UNION;PAS
+hr|#1b2a4e|EUROPSKA UNIJA;REPUBLIKA ...;PUTOVNICA
+vn|#17402a|CỘNG HÒA XÃ HỘI CHỦ NGHĨA;HỘ CHIẾU
+#hu|#6b1a2a|EURÓPAI UNIÓ;ÚTLEVÉL
+is|#1b2f5e|ÍSLAND;VEGABRÉF
+ge|#6b1a2a|საქართველო;პასპორტი
+am|#1b2a4e|ՀԱՅԱՍՏԱՆ;ԱՆՁՆԱԳԻՐ
+et|#5a2130|ኢትዮጵያ;ፓስፖርት
+kh|#6b1a2a|ព្រះរាជាណាចក្រ;លិខិតឆ្លងដែន
+al|#6b1a2a|REPUBLIKA E ...;PASAPORTË
+lk|#5b1a2a|ශ්‍රී ලංකා;இலங்கை`;
+for (const r of PS.replace(/#(?=[a-z]{2}\|)/g, '').split('\n')) {
+  const [c, col, t] = r.split('|'), L = t.split(';');
+  put(svg(520, 720, `<rect x="30" y="20" width="460" height="680" rx="26" fill="${col}"/><rect x="30" y="20" width="26" height="680" fill="#000" opacity=".22"/><g fill="none" stroke="#d9b95b" stroke-width="7"><circle cx="265" cy="360" r="92"/><path d="M173 360h184M265 268v184M195 305q70 34 140 0M195 415q70-34 140 0"/><ellipse cx="265" cy="360" rx="42" ry="92"/><rect x="225" y="622" width="80" height="44" rx="6"/><circle cx="265" cy="644" r="12"/></g><g fill="#e6cc7a" font-family="Tahoma,Arial,sans-serif" font-weight="700" text-anchor="middle">${L.map((x, i) => `<text x="268" y="${i === L.length - 1 ? 560 : 120 + i * 60}" ${/[؀-ۿ]/.test(x) ? 'direction="rtl" ' : ''}font-size="${x.length > 20 ? 25 : x.length > 13 ? 32 : 42}">${x}</text>`).join('')}</g>`), `|${C[c].a}|${C[c].al}`);
+}
+/* خمن الصورة */
+cat('خمن الصورة', 'rebus', '!pic rebus اربط الصور، ما الجواب؟');
+const R = `☀️🌻|دوار الشمس|عباد الشمس،Sunflower،وردة الشمس
+🐝🏠|خلية النحل|بيت النحل،Beehive،منحلة
+🔥🚒👨‍🚒|إطفائي|رجل إطفاء،Firefighter،اطفائي،رجال الإطفاء
+🕷️👨|سبايدر مان|الرجل العنكبوت،Spider-Man،العنكبوت
+🦇👨|باتمان|الرجل الوطواط،Batman،الوطواط
+🐱🐭|توم وجيري|Tom and Jerry،القط والفأر،توم اند جيري
+❄️👸|ملكة الثلج|فروزن،Frozen،إلسا
+🚢🧊💔|تيتانيك|Titanic،تايتانيك،السفينة الغارقة
+🦁👑|الأسد الملك|The Lion King،ملك الغابة،سيمبا
+🐟🔍|البحث عن نيمو|نيمو،Finding Nemo،السمكة نيمو
+👸🍎💤|بياض الثلج|سنووايت،Snow White،بياض الثلج والأقزام
+👠🕛🎃|سندريلا|Cinderella،ساندريلا،سندريللا
+🐼🥋|كونغ فو باندا|Kung Fu Panda،الباندا المقاتل،باندا الكونغ فو
+🧞‍♂️🪔|علاء الدين|Aladdin،المصباح السحري،مصباح علاء الدين
+👧🐺🧺|ليلى والذئب|ذات الرداء الأحمر،Red Riding Hood،ليلى الحمراء
+⚡👓🧙|هاري بوتر|Harry Potter،الساحر الصغير،هاري
+🧔4️⃣0️⃣💰|علي بابا والأربعون حرامي|علي بابا،Ali Baba،الأربعين حرامي
+🐢🐇🏁|السلحفاة والأرنب|سباق السلحفاة والأرنب،Tortoise and Hare،الأرنب والسلحفاة
+🏴‍☠️🌊⚓|قراصنة الكاريبي|Pirates of the Caribbean،القراصنة،جاك سبارو
+🦖🏞️|حديقة الديناصورات|جوراسيك بارك،Jurassic Park،الديناصورات
+🌧️👨|رجل المطر|Rain Man،رين مان،الرجل الممطر
+🤥👃🪵|بينوكيو|Pinocchio،بينوكو،الدمية الخشبية
+🐒🍌🤴|كينغ كونغ|King Kong،كنغ كونغ،القرد العملاق
+👨‍🍳🐀🇫🇷|راتاتوي|خلطبيطة بالصلصة،Ratatouille،الفأر الطباخ
+🐦✋🌳🔟|عصفور باليد ولا عشرة على الشجرة|عصفور باليد،عصفور في اليد،عصفور باليد خير من عشرة
+🗣️🥈🤫🥇|السكوت من ذهب|الكلام من فضة والسكوت من ذهب،السكوت ذهب،الكلام فضة
+🐒👁️👩🦌|القرد في عين أمه غزال|القرد بعين أمه غزال،قرد وغزال،القرد بعين امه غزال،القرد بعين أمه غزالة
+⏰🗡️|الوقت كالسيف|الوقت سيف،الوقت كالسيف إن لم تقطعه قطعك،Time is a sword
+😂🚫❓|الضحك بلا سبب قلة أدب|الضحك بدون سبب،ضحك بلا سبب،الضحك من غير سبب
+🌬️⛵🚫|تجري الرياح بما لا تشتهي السفن|الرياح بما لا تشتهي السفن،رياح وسفن،تأتي الرياح بما لا تشتهي السفن
+🐪🌾💥|القشة التي قصمت ظهر البعير|القشة الأخيرة،قصمت ظهر البعير،قشة قصمت ظهر البعير
+👋🚫👏|يد واحدة ما تصفق|إيد وحدة ما تصفق،اليد الواحدة لا تصفق،يد وحدة
+🇬🇧👑♟️📺|مناورة الملكة|ذا كوينز غامبيت،The Queen's Gambit،مسلسل الشطرنج
+🤫🐑🐑|صمت الحملان|The Silence of the Lambs،سكوت الحملان،هانيبال
+💨👩🏚️|ذهب مع الريح|Gone with the Wind،ذهبت مع الريح،مع الريح
+⏳🚗⚡|العودة إلى المستقبل|Back to the Future،عودة إلى المستقبل،الرجوع للمستقبل
+🌍🎈8️⃣0️⃣|حول العالم في ثمانين يوماً|80 يوم حول العالم،Around the World in 80 Days،حول العالم ب80 يوم
+👴🌊🎣|العجوز والبحر|الشيخ والبحر،The Old Man and the Sea،العجوز والسمكة
+👃🌹🗡️🇫🇷|سيرانو دي برجراك|سيرانو،Cyrano de Bergerac،صاحب الأنف الطويل
+🦢🩰🎼|بحيرة البجع|Swan Lake،بحيرة البجعات،باليه تشايكوفسكي`;
+const seg = s => [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(s)].map(x => x.segment);
+for (const r of R.split('\n')) { const [e, ...x] = r.split('|'), E = seg(e), s = 220, w = E.length * s + (E.length - 1) * 70 + 80; put(svg(w, 300, E.map((y, i) => at(y, 40 + i * (s + 70), 40, s) + (i ? `<path d="M${40 + i * (s + 70) - 55} 150h40M${40 + i * (s + 70) - 35} 130v40" stroke="#d42b48" stroke-width="10" stroke-linecap="round"/>` : '')).join(''), '#d9f3f0'), `|${x[0]}|${x[1]}`); }
+/* لون الصورة */
+cat('لون الصورة', 'gray');
+const Q = `🍌|ما لون الموز الناضج؟|أصفر
+🍓|ما لون الفراولة الناضجة؟|أحمر
+🥕|ما لون الجزر المعروف؟|برتقالي
+🐸|ما لون الضفدع في الرسوم عادةً؟|أخضر
+🍆|ما لون قشرة الباذنجان؟|بنفسجي
+🐘|ما لون الفيل الحقيقي؟|رمادي
+🚒|ما لون سيارة الإطفاء المعتاد؟|أحمر
+🐧|ما لون بطن البطريق؟|أبيض
+🧽|ما لون الشخصية الكرتونية سبونج بوب؟|أصفر
+⭐|ما لون «باتريك» نجم البحر صديق سبونج بوب؟|وردي
+🍄|ما لون ملابس ماريو العليا، القميص والقبعة؟|أحمر
+👨|ما لون ملابس لويجي شقيق ماريو؟|أخضر
+🥝|ما لون لب الكيوي الشائع؟|أخضر
+🦩|ما لون طائر الفلامنغو؟|وردي
+🚕|ما لون تاكسي نيويورك الشهير؟|أصفر
+🐼|ما لون أذني الباندا؟|أسود
+👕|ما لون قميص منتخب هولندا الأساسي؟|برتقالي
+👕|ما لون قميص منتخب إيطاليا الأساسي؟|أزرق
+👕|ما لون قميص نادي ليفربول الأساسي؟|أحمر
+👕|ما لون قميص بوروسيا دورتموند الأساسي مع الأسود؟|أصفر
+🦔|ما لون القنفذ «سونيك» في لعبة سيغا؟|أزرق
+🐱|ما لون القط الكرتوني غارفيلد؟|برتقالي
+🐻|ما لون قميص الدب «ويني ذا بو»؟|أحمر
+👾|ما لون «باك مان» في اللعبة الشهيرة؟|أصفر
+👕|ما لون قميص المتصدر في سباق فرنسا للدراجات؟|أصفر
+🥋|ما لون أعلى حزام معتاد في الكاراتيه؟|أسود
+👕|ما لون قميص نادي فيورنتينا الإيطالي؟|بنفسجي
+🎱|ما لون الكرة التي تُضرب بالعصا في البلياردو؟|أبيض
+🎱|ما لون الكرة رقم 8 في البلياردو؟|أسود
+👑|ما لون عمامة «علاء الدين» في فيلم ديزني عندما يصبح الأمير علي؟|أبيض
+📕|ما لون الدليل السياحي «ميشلان» الشهير؟|أحمر
+🚪|ما لون باب 10 داوننغ ستريت مقر رئيس وزراء بريطانيا؟|أسود
+🩸|ما لون دم الأخطبوط؟|أزرق
+🐻‍❄️|ما لون جلد الدب القطبي تحت الفرو؟|أسود
+🌅|ما لون غروب الشمس على المريخ؟|أزرق
+🥚|ما لون بيض طائر الإيمو؟|أخضر
+🦛|ما لون إفراز فرس النهر المسمى «العرق الدموي»؟|أحمر
+👕|ما لون قميص أفضل متسلق جبال في سباق فرنسا، مع نقاط حمراء؟|أبيض
+✈️|ما اللون الحقيقي لـ«الصندوق الأسود»؟|برتقالي
+🦒|ما لون لسان الزرافة الغالب؟|أسود`;
+const CO = { 'أصفر': 'صفراء،Yellow،لون أصفر', 'أحمر': 'حمراء،Red،لون أحمر', 'برتقالي': 'برتقالية،Orange،لون برتقالي', 'أخضر': 'خضراء،Green،لون أخضر', 'بنفسجي': 'أرجواني،Purple،لون بنفسجي', 'رمادي': 'رصاصي،Gray،لون رمادي', 'أبيض': 'بيضاء،White،لون أبيض', 'أسود': 'سوداء،Black،لون أسود', 'وردي': 'زهري،Pink،لون وردي', 'أزرق': 'زرقاء،Blue،لون أزرق' };
+for (const r of Q.split('\n')) { const [e, q, a] = r.split('|'); put(svg(420, 420, `<filter id="g"><feColorMatrix type="saturate" values="0"/></filter><g filter="url(#g)">${at(e, 40, 40, 340)}</g>`, '#e9e9e9'), `{pic:gray}${q}|${a}|${CO[a]}`); }
+/* ركز شوي */
+cat('ركز شوي', 'focus');
+const SETS = [['🍎', '🍅', '🍒'], ['🐶', '🐺', '🦊'], ['⚽', '🏐', '🎱'], ['🚗', '🚕', '🚙'], ['😀', '😃', '😄'], ['🌹', '🌷', '🌺'], ['🐟', '🐠', '🐡'], ['⭐', '🌟', '✨'], ['🍋', '🍌', '🌽'], ['🐥', '🐤', '🐣']];
+const NAMES = { '🍎': 'تفاحة', '🐶': 'وجه كلب', '⚽': 'كرة قدم', '🚗': 'سيارة حمراء', '🌹': 'وردة جوري', '🐟': 'سمكة زرقاء', '🍋': 'ليمونة' };
+const KEYS = Object.keys(NAMES), nums = 'الأول الثاني الثالث الرابع الخامس السادس السابع الثامن'.split(' ');
+const opt = (n, hi) => { const s = new Set(); while (s.size < 3) { const v = Math.max(1, n + rnd(7) - 3); if (v !== n && (!hi || v <= hi)) s.add(v); } return [...s].join('|'); };
+const PAIR = [['😀', '😃'], ['🙂', '🙃'], ['🕐', '🕑'], ['🐥', '🐤'], ['🚕', '🚖'], ['🌕', '🌝'], ['👨‍🦰', '👨‍🦱'], ['🔵', '🫐'], ['😺', '😸'], ['💿', '📀'], ['🌗', '🌓'], ['😐', '😑'], ['🔒', '🔓'], ['✋', '🖐️'], ['🐭', '🐹'], ['📗', '📘'], ['🙍', '🙎'], ['🦌', '🫎'], ['👵', '👩‍🦳'], ['🕒', '🕘']];
+for (let l = 0; l < 5; l++) for (let i = 0; i < 8; i++) {
+  const w = 6 + l * 1, h = 4 + Math.floor(l / 2) + (l > 1 ? 1 : 0), s = 84, defs = {}, cell = (e, x, y) => { defs[e] ??= 'e' + Object.keys(defs).length; return `<use href="#${defs[e]}" x="${x * s + 10}" y="${y * s + 10}"/>`; };
+  const wrap = b => svg(w * s + 4, h * s + 4, `<defs>${Object.entries(defs).map(([e, d]) => `<g id="${d}"><g transform="scale(1.8)">${emo(e)}</g></g>`).join('')}</defs>${b}`, '#ffffff');
+  if (i % 2 === 0) {
+    const key = KEYS[(l * 3 + i / 2) % KEYS.length], set = SETS.find(x => x[0] === key), n = 5 + l * 3 + rnd(4), cells = shuf([...Array(n).fill(key), ...Array.from({ length: w * h - n }, () => set[1 + rnd(2)])]);
+    put(wrap(cells.map((e, j) => cell(e, j % w, Math.floor(j / w))).join('')), `{pic:focus}كم ${NAMES[key]} في الصورة؟|${n}|${opt(n)}|=${n}`);
+  } else {
+    const [a, b] = PAIR[(l * 4 + (i - 1) / 2) % PAIR.length], p = rnd(w * h), row = i % 4 === 1, ans = row ? Math.floor(p / w) + 1 : p % w + 1;
+    put(wrap(Array.from({ length: w * h }, (_, j) => cell(j === p ? b : a, j % w, Math.floor(j / w))).join('')), `{pic:focus}رمز واحد مختلف! في أي ${row ? 'صف من الأعلى' : 'عمود من اليسار'}؟|${ans}|${opt(ans, row ? h : w)}|=${ans}`);
+  }
+}
+fs.writeFileSync(__dirname + '/q13.txt', T.join('\n') + '\n'); console.log(T.length, 'سطر');

@@ -9,14 +9,14 @@ const USED = 'sinGameUsed_v3', GAME = 'sinGameState_v3';
 const NC = 8; // عدد الفئات بكل لعبة
 const LEVELS = [100, 200, 300, 400, 500];
 const TOTAL = DB.reduce((n, c) => n + LEVELS.reduce((m, l) => m + c.q[l].length, 0), 0);
-const GROUPS = [['إسلاميات', [0, 13]], ['كرة ورياضة', [13, 18]], ['جغرافيا وتاريخ', [18, 24]], ['ثقافة وعلوم', [24, 32]], ['دراسة ومهن', [39, 43]], ['ترفيه ومنوعات', [32, 39], [43, 45]]];
+const GROUPS = [['إسلاميات', [0, 13]], ['كرة ورياضة', [13, 18], [45, 56]], ['جغرافيا وتاريخ', [18, 24], [66, 76]], ['ثقافة وعلوم', [24, 32]], ['دراسة ومهن', [39, 43]], ['ترفيه ومنوعات', [32, 39], [43, 45], [56, 59]], ['ولا كلمة ورسم', [59, 64]], ['ألغاز وتركيز', [64, 66], [76, 82]]];
 
 /* ===== نظام عدم التكرار =====
    السؤال يُسحب لحظة فتح الخانة ويُسجل مستخدماً قبل أن يظهر، فلا يرجع أبداً
    حتى لو أُعيد تحميل الصفحة. لا توجد إعادة تعبئة تلقائية. */
 const used = () => new Set(store.get(USED, []));
-// أسئلة الصور نصها واحد، فمفتاحها الصورة. و was صياغة السؤال القديمة حتى ما يرجع بعد تعديل صياغته
-const keyOf = x => x.img || x.q;
+// أسئلة الصور والأصوات والتمثيل نصها واحد، فمفتاحها الملف أو الكلمة. و was صياغة السؤال القديمة حتى ما يرجع بعد تعديل صياغته
+const keyOf = x => x.k || x.img || x.q;
 const isSeen = (u, x) => u.has(keyOf(x)) || (x.was && u.has(x.was));
 const unused = (cat, level) => {
   const u = used(), c = DB.find(x => x.cat === cat);
@@ -95,10 +95,21 @@ function boardView() {
 // التبديل مسموح فقط إذا بقي عدد كافٍ لبقية خانات الفئة
 // تبديل السؤال: مرة وحدة لكل فريق بكل اللعبة
 const canSwap = () => { if (S.teams[S.turn].life.swap) return false; const ci = S.cats.indexOf(S.open.cat); const need = LEVELS.filter(l => !S.done[ci + '-' + l]).length; return unused(S.open.cat).length > need; };
+// صورة أو صوت أو تمثيل أو رسم، حسب نوع السؤال
+function mediaView(o) {
+  if (o.img) return `<img class="eye" src="${o.img}" alt="صورة عين شخص مشهور">`;
+  if (o.t === 'snd') return `<button id="play" class="play" data-a="play">${sound && !sound.paused ? 'وقّف الصوت' : 'اسمع الصوت'}</button>`;
+  if (o.t === 'act' || o.t === 'draw') {
+    if (o.show) return o.t === 'draw' ? '<canvas id="pad" width="900" height="500" aria-label="لوحة الرسم"></canvas>' : '';
+    return `<div class="secret"><button id="peek" data-a="peek" aria-pressed="${!!o.peek}">${o.peek ? 'أخفي الكلمة' : 'شوف الكلمة'}</button>${o.peek ? `<b>${o.a}</b>` : `<small>${o.t === 'draw' ? 'الرسّام' : 'الممثل'} وحده يشوفها، والباقي يديرون وجههم</small>`}</div>${o.t === 'draw' ? '<canvas id="pad" width="900" height="500" aria-label="لوحة الرسم"></canvas><button id="wipe" data-a="wipe">امسح الرسم</button>' : ''}`;
+  }
+  if (o.src) return `<div class="pic ${o.t}${o.show ? ' clear' : ''}"><img src="${o.t === 'zoom' && o.show ? o.src.replace('.jpg', 'f.jpg') : o.src}" alt="صورة السؤال"></div>`;
+  return '';
+}
 function questionView() {
   const o = S.open, t = S.teams[S.turn], h = firstLetter(o.a, o.options), life = (k, txt) => `<button id="L${k}" data-a="life" data-v="${k}" ${t.life[k] || o.show ? 'disabled' : ''}>${txt}</button>`;
   return `<section class="q"><header class="qh"><div><h2>${o.cat}، ${o.level} نقطة</h2><p>الدور على ${esc(nameOf(t, S.turn))}</p></div><button id="time" data-a="pause" aria-label="المؤقت، اضغط للإيقاف أو التشغيل"></button></header>
-<div class="card">${o.img ? `<img class="eye" src="${o.img}" alt="صورة عين شخص مشهور">` : ''}${o.show ? `<p class="sm">${o.q}</p><p class="ans">${o.a}</p>${o.alt?.length ? `<div class="alt"><b>تنقبل أيضاً</b><div>${o.alt.map(x => `<span>${x}</span>`).join('')}</div></div>` : ''}${o.credit ? `<p class="credit">الصورة: ${esc(o.credit)}، مقصوصة من ويكيميديا كومنز</p>` : ''}` : `<p class="txt">${o.q}</p>${o.hint ? `<div class="hint">${h.label}<b>${h.ch}</b></div>` : ''}${o.opts ? `<div class="opts">${o.opts.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`}
+<div class="card">${mediaView(o)}${o.show ? `<p class="sm">${o.q}</p><p class="ans">${o.a}</p>${o.alt?.length ? `<div class="alt"><b>تنقبل أيضاً</b><div>${o.alt.map(x => `<span>${x}</span>`).join('')}</div></div>` : ''}${o.credit ? `<p class="credit">${o.t === 'snd' ? 'الصوت' : 'الصورة'}: ${esc(o.credit)}${o.img ? '، مقصوصة من ويكيميديا كومنز' : ''}</p>` : ''}` : `<p class="txt">${o.q}</p>${o.hint ? `<div class="hint">${h.label}<b>${h.ch}</b></div>` : ''}${o.opts ? `<div class="opts">${o.opts.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`}
 ${o.call > 0 && !o.show ? `<div class="call"><h2>اتصال بصديق</h2><span class="big" id="callT">${o.call}</span><button id="endcall" data-a="endcall">إنهاء المكالمة</button></div>` : ''}</div>
 <div><div class="tools">${life('call', 'اتصال بصديق')}${life('opts', 'خيارات')}${life('hint', 'أول حرف')}<button id="swap" data-a="swap" ${o.show || !canSwap() ? 'disabled' : ''}>بدّل السؤال</button><button id="show" data-a="show">${o.show ? 'رجوع للسؤال' : 'كشف الجواب'}</button></div>
 <div class="who"><h3>منو جاوب صح؟</h3><div>${S.teams.map((x, i) => `<button id="w${i}" data-a="win" data-v="${i}" aria-pressed="${o.win === i}">${esc(nameOf(x, i))}</button>`).join('')}<button id="w-1" data-a="win" data-v="-1" aria-pressed="${o.win === -1}">محد جاوب</button><button id="next" class="red" data-a="next" ${o.win === null ? 'disabled' : ''}>التالي</button></div></div></div></section>`;
@@ -110,7 +121,7 @@ function endView() {
 function render(top) {
   const f = document.activeElement?.id;
   app.innerHTML = S.phase === 'setup' ? setupView() : S.phase === 'ended' ? endView() : S.open ? questionView() : boardView();
-  if (S.open) paintTime();
+  if (S.open) { paintTime(); paintPad(); }
   if (top) scrollTo(0, 0);
   if (f) document.getElementById(f)?.focus({ preventScroll: true });
   save();
@@ -123,6 +134,7 @@ function paintTime() {
   el.textContent = o.paused ? 'Ⅱ' : o.time;
   el.style.setProperty('--p', o.time / 60 * 100 + '%');
   el.classList.toggle('end', o.time <= 10);
+  document.querySelector('.pic.blur')?.style.setProperty('--b', (o.time / 60 * 7).toFixed(2) + 'cqw'); // الصورة تتوضح مع الوقت
 }
 setInterval(() => {
   const o = S.open;
@@ -143,6 +155,29 @@ function beep(f, d, to) {
   } catch (e) {}
 }
 
+let sound = null;
+function hush() { if (sound) { sound.pause(); sound = null; } }
+function play(src) {
+  if (sound && !sound.paused) return hush();
+  hush(); const s = sound = new Audio(src), done = () => { if (sound === s) { sound = null; const b = document.getElementById('play'); if (b) b.textContent = 'اسمع الصوت'; } };
+  s.onended = done; s.onerror = done; s.play().catch(done);
+}
+
+/* ===== لوحة الرسم: الخطوط تبقى بالذاكرة لأن الشاشة تنرسم من جديد ===== */
+let lines = [];
+function paintPad() {
+  const c = document.getElementById('pad'); if (!c) return;
+  const g = c.getContext('2d'), at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  const line = l => { g.beginPath(); g.moveTo(...l[0]); l.forEach(p => g.lineTo(...p)); g.lineTo(l.at(-1)[0] + .1, l.at(-1)[1]); g.stroke(); };
+  g.lineWidth = 7; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#123';
+  g.clearRect(0, 0, c.width, c.height); lines.forEach(line);
+  if (S.open.show) return;
+  let cur = null;
+  c.onpointerdown = e => { c.setPointerCapture(e.pointerId); cur = [at(e)]; lines.push(cur); line(cur); };
+  c.onpointermove = e => { if (cur) { cur.push(at(e)); line(cur.slice(-2)); } };
+  c.onpointerup = c.onpointercancel = () => { cur = null; };
+}
+
 /* ===== الأوامر ===== */
 function ask(text, yes) {
   const d = document.getElementById('ask');
@@ -151,7 +186,7 @@ function ask(text, yes) {
   document.getElementById('askNo').onclick = () => d.close();
   d.showModal();
 }
-const newOpen = (cat, level, key, x) => ({ cat, level, key, q: x.q, a: x.a, options: x.options, alt: x.alt || [], img: x.img, credit: x.credit, time: 60, show: false, win: null, opts: null, hint: false, call: 0, paused: false });
+const newOpen = (cat, level, key, x) => (hush(), lines = [], { cat, level, key, q: x.q, a: x.a, options: x.options, alt: x.alt || [], img: x.img, k: x.k, t: x.t, src: x.src, peek: false, credit: x.credit, time: 60, show: false, win: null, opts: null, hint: false, call: 0, paused: false });
 const A = {
   count(v) { S.count = +v; },
   cat(v) { const c = DB[v].cat; S.cats = S.cats.includes(c) ? S.cats.filter(x => x !== c) : S.cats.length < NC ? [...S.cats, c] : S.cats; },
@@ -163,7 +198,7 @@ const A = {
     S.teams = S.names.slice(0, S.count).map(name => ({ name, score: 0, life: {} }));
     S.turn = 0; S.done = {}; S.open = null; S.phase = 'playing'; return true;
   },
-  quit() { ask('تنهون اللعبة وترجعون للبداية؟ النقاط راح تنمسح.', () => { S.phase = 'setup'; S.open = null; S.cats = []; render(true); }); },
+  quit() { ask('تنهون اللعبة وترجعون للبداية؟ النقاط راح تنمسح.', () => { hush(); S.phase = 'setup'; S.open = null; S.cats = []; render(true); }); },
   adj(v) { const [i, d] = v.split(',').map(Number); S.teams[i].score += d; },
   open(v) {
     const [ci, l] = v.split('-').map(Number), x = draw(S.cats[ci], l);
@@ -178,14 +213,17 @@ const A = {
     if (x) { S.open = newOpen(o.cat, o.level, o.key, x); beep(500, .4, 900); }
   },
   life(k) { const t = S.teams[S.turn], o = S.open; if (t.life[k]) return; t.life[k] = true; if (k === 'call') o.call = 30; if (k === 'hint') o.hint = true; if (k === 'opts') o.opts = shuffle(o.options); },
+  play() { play(S.open.src); },
+  peek() { S.open.peek = !S.open.peek; },
+  wipe() { lines = []; },
   endcall() { S.open.call = 0; },
   pause() { S.open.paused = !S.open.paused; },
-  show() { S.open.show = !S.open.show; },
-  win(v) { S.open.win = +v; S.open.show = true; },
+  show() { hush(); S.open.peek = false; S.open.show = !S.open.show; },
+  win(v) { if (!S.open.show) hush(); S.open.win = +v; S.open.show = true; },
   next() {
     const o = S.open; if (o.win === null) return;
     if (o.win >= 0) S.teams[o.win].score += o.level;
-    S.open = null;
+    S.open = null; hush();
     if (Object.keys(S.done).length >= S.cats.length * LEVELS.length) { S.phase = 'ended'; beep(500, .8, 1400); }
     else S.turn = (S.turn + 1) % S.teams.length;
     return true;

@@ -1,5 +1,8 @@
-// يبني db.js من ملفات الأسئلة q1..q8.txt ويفحصها
+// يبني db.js من ملفات الأسئلة q1..q14.txt ويفحصها
 // الصيغة: سؤال|جواب|خطأ|خطأ|خطأ|بديل،بديل،بديل  — وسطر # ينقل للمستوى التالي
+// سطر قصير «سؤال|جواب|بدائل»: الخيارات الغلط تنسحب من أجوبة نفس الفئة
+// وبعد اسم الفئة ممكن سطر «!نوع مجلد نص السؤال»، والأسطر تبدي بـ | وملفاتها مرقمة بالتسلسل
+// و{pic:مجلد} أو {say:نص المعلق} قبل السؤال تربطه بصورة أو صوت
 // "=7" تولّد بدائل الرقم تلقائياً، و"y1945" بدائل السنة
 const fs = require('fs'), path = require('path');
 const norm = s => s.replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/[^\p{L}\p{N}+#]/gu, '');
@@ -22,13 +25,40 @@ function alts(a, raw, bad) {
 // صياغة جديدة>>صياغة سابقة: حتى السؤال الي طلع قبل تعديل صياغته ما يرجع
 const was = new Map(fs.readFileSync(path.join(__dirname, 'renamed.txt'), 'utf8').split('\n').filter(Boolean).map(l => l.split('>>')));
 const eyes = JSON.parse(fs.readFileSync(path.join(__dirname, 'eyes.json'), 'utf8')); // رخصة كل صورة
-const db = [], err = [], seen = new Map(); let c, li, n = 0;
-for (let f = 1; f <= 8; f++) {
+const db = [], err = [], seen = new Map(); let c, li, n = 0, dir, num;
+const media = JSON.parse(fs.readFileSync(path.join(__dirname, 'media.json'), 'utf8')); // مصدر ورخصة كل صورة وصوت
+const two = n => String(n).padStart(2, '0');
+// اختيار ثابت للخيارات الغلط، حتى ما تتغير بكل بناء
+function wrong(x, lv, c) {
+  const bad = new Set([x.a, ...x.alt].map(norm)), out = [], h = s => { let v = 7; for (const ch of s) v = (v * 31 + ch.codePointAt(0)) >>> 0; return v; };
+  const all = LV.flatMap(l => c.q[l].map(y => ({ a: y.a, d: Math.abs(l - lv), h: h(x.k + y.a) }))).sort((p, q) => p.d - q.d || p.h - q.h);
+  for (const y of all) if (out.length < 3 && !bad.has(norm(y.a))) { out.push(y.a); bad.add(norm(y.a)); }
+  return out;
+}
+for (let f = 1; f <= 14; f++) {
   const p = path.join(__dirname, `q${f}.txt`); if (!fs.existsSync(p)) continue;
   for (const r of fs.readFileSync(p, 'utf8').split('\n')) {
     if (!r.trim()) continue;
-    if (r[0] === '@') { li = 0; c = { cat: r.slice(1).trim(), q: Object.fromEntries(LV.map(l => [l, []])) }; db.push(c); continue; }
+    if (r[0] === '@') { li = 0; num = 0; dir = null; c = { cat: r.slice(1).trim(), q: Object.fromEntries(LV.map(l => [l, []])) }; db.push(c); continue; }
     if (r.trim() === '#') { li++; continue; }
+    if (r[0] === '!') { const m = r.match(/^!(\S+) (.*)$/), md = /^[a-z]/.test(m[2]); dir = { t: m[1], d: md ? m[2].split(' ')[0] : '', q: md ? m[2].replace(/^\S+ /, '') : m[2] }; continue; }
+    const pre = r.match(/^\{(\w+):([^}]*)\}/);
+    if (dir || pre || r.split('|').length === 3) {
+      const x = r.replace(/^\{[^}]*\}/, '').split('|').map(s => s.trim()); num++;
+      if (x.length !== 3 && x.length !== 6) { err.push('صيغة: ' + r); continue; }
+      const o = x.length === 6 ? x.slice(1, 5) : null, a = x[1], q = x[0] || dir.q;
+      if (c.cat === 'مسيرة لاعب') x[0] = q;
+      const T = { img: ['img', 'pics/players', 'jpg'], pic: ['img', 'pics/' + (dir ? dir.d : pre && pre[2]), 'svg'], blur: ['blur', 'pics/blur', 'jpg'], zoom: ['zoom', 'pics/zoom', 'jpg'], undot: ['img', 'pics/undot', 'png'], snd: ['snd', 'snd/fx', 'mp3'], rev: ['snd', 'snd/rev', 'mp3'], say: ['snd', 'snd/say', 'mp3'], act: ['act'], draw: ['draw'] }[pre ? pre[1] : dir ? dir.t : 'txt'];
+      const src = T && T[1] ? `${T[1]}/${two(num)}.${T[2]}` : undefined, k = src || (T ? c.cat + ':' + a : q);
+      if (src && !fs.existsSync(path.join(__dirname, '..', src))) err.push('ملف ناقص: ' + src);
+      if (new Set(o || [1, 2, 3, 4]).size !== 4) err.push('خيارات: ' + r);
+      const al = alts(a, x[x.length - 1], new Set((o || []).slice(1).map(norm)));
+      if (al.length < 3) err.push('بدائل ناقصة: ' + r);
+      if (seen.has(norm(k))) err.push('مكرر: ' + k); seen.set(norm(k), 1);
+      const m = media[src];
+      if (/^pics\/(players|blur|zoom)|^snd\/fx/.test(src) && !m) err.push('بلا مصدر: ' + src);
+      c.q[LV[li]].push({ q: c.cat === 'مسيرة لاعب' ? 'من لعب لهذه الأندية بالترتيب؟ ' + q : q, a, options: o, alt: al, ...(T ? { k, t: T[0], src } : {}), ...(m ? { credit: `${m.by || 'بلا اسم'}، ${m.lic}، من ${m.src}` } : {}) }); n++; continue;
+    }
     const x = r.split('|').map(s => s.trim()), o = x.slice(1, 5);
     if (x.length !== 6 || new Set(o.map(norm)).size !== 4) { err.push('صيغة: ' + r); continue; }
     const al = alts(x[1], x[5], new Set(o.slice(1).map(norm)));
@@ -45,11 +75,12 @@ for (let f = 1; f <= 8; f++) {
     c.q[LV[li]].push({ q: x[0], a: x[1], options: o, alt: al, ...(was.has(x[0]) ? { was: was.get(x[0]) } : {}) }); n++;
   }
 }
+for (const c of db) for (const l of LV) for (const x of c.q[l]) if (!x.options) { x.options = [x.a, ...wrong({ ...x, k: x.k || x.q }, l, c)]; if (x.options.length !== 4) err.push('خيارات ناقصة: ' + x.a); }
 for (const c of db) for (const l of LV) if (c.q[l].length !== 8) err.push(`عدد: ${c.cat} ${l} = ${c.q[l].length}`);
 // مقارنة مع كل الأسئلة القديمة (tools/old) حتى لا يرجع سؤال قديم
 const W = q => new Set(q.replace(/[؟«»:]/g, '').split(' ').filter(w => w.length > 3).map(norm));
 const old = fs.readdirSync(path.join(__dirname, 'old')).flatMap(f => fs.readFileSync(path.join(__dirname, 'old', f), 'utf8').split('\n')).filter(r => r.includes('|')).map(r => { const p = r.split('|'); return { q: p[0], a: norm(p[1]), w: W(p[0]) }; });
-const all = db.flatMap(c => Object.values(c.q).flat().filter(x => !x.img).map(x => ({ q: x.q, a: norm(x.a), w: W(x.q) })));
+const all = db.flatMap(c => Object.values(c.q).flat().filter(x => !x.img && !x.k).map(x => ({ q: x.q, a: norm(x.a), w: W(x.q) })));
 const freq = {}; for (const x of [...old, ...all]) for (const w of x.w) freq[w] = (freq[w] || 0) + 1;
 const oldK = new Set(old.map(o => norm(o.q)));
 const same = (x, o) => { if (x.a !== o.a) return false; const k = [...x.w].filter(w => o.w.has(w)), m = Math.min(x.w.size, o.w.size); return k.some(w => freq[w] <= 30) && k.length / m >= .5; };
@@ -60,5 +91,5 @@ all.forEach((x, i) => {
 });
 console.log(db.length, 'فئة،', n, 'سؤال');
 if (err.length) { console.log(err.join('\n')); process.exit(1); }
-if (db.length !== 45) { console.log('الفئات ناقصة، ما انكتب db.js'); process.exit(1); }
+if (db.length !== 82) { console.log('الفئات ناقصة، ما انكتب db.js'); process.exit(1); }
 fs.writeFileSync(path.join(__dirname, '../db.js'), '// بنك أسئلة سين جيم — مولّد من tools/q*.txt\nwindow.DB = [\n' + db.map(c => ` { cat: ${JSON.stringify(c.cat)}, q: {\n` + LV.map(l => `  ${l}: [\n` + c.q[l].map(x => '   ' + JSON.stringify(x)).join(',\n') + '\n  ]').join(',\n') + '\n } }').join(',\n') + '\n];\n');
