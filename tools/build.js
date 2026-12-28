@@ -75,6 +75,19 @@ for (let f = 1; f <= 14; f++) {
     c.q[LV[li]].push({ q: x[0], a: x[1], options: o, alt: al, ...(was.has(x[0]) ? { was: was.get(x[0]) } : {}) }); n++;
   }
 }
+// ترتيب الصعوبة من levels.txt
+let cur, slot;
+const place = () => { if (cur) LV.forEach((l, i) => cur.q[l] = slot.slice(i * 8, i * 8 + 8)); };
+for (const r of fs.readFileSync(path.join(__dirname, 'levels.txt'), 'utf8').split('\n')) {
+  if (!r.trim() || r.startsWith('//')) continue;
+  if (r[0] === '@') { place(); cur = db.find(x => x.cat === r.slice(1).trim()); if (!cur) throw Error('فئة ' + r); cur.src = slot = LV.flatMap(l => cur.q[l]); slot = [...slot]; continue; }
+  if (r[0] === '!') { for (const n of r.match(/\d+/g)) cur.src[n - 1].k += '#2'; continue; }
+  const m = r.match(/^(\d00)=(.*)$/);
+  if (m) m[2].split(',').forEach((n, i) => slot[LV.indexOf(+m[1]) * 8 + i] = cur.src[n - 1]);
+  else for (const p of r.trim().split(/\s+/)) { const [a, b] = p.split('-').map(n => n - 1); if (a >> 3 === b >> 3) err.push('نفس المستوى: ' + cur.cat + ' ' + p); [slot[a], slot[b]] = [slot[b], slot[a]]; }
+}
+place();
+for (const c of db) if (new Set(LV.flatMap(l => c.q[l])).size !== 40) err.push('ترتيب ناقص: ' + c.cat);
 for (const c of db) for (const l of LV) for (const x of c.q[l]) if (!x.options) { x.options = [x.a, ...wrong({ ...x, k: x.k || x.q }, l, c)]; if (x.options.length !== 4) err.push('خيارات ناقصة: ' + x.a); }
 for (const c of db) for (const l of LV) if (c.q[l].length !== 8) err.push(`عدد: ${c.cat} ${l} = ${c.q[l].length}`);
 // مقارنة مع كل الأسئلة القديمة (tools/old) حتى لا يرجع سؤال قديم

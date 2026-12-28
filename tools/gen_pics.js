@@ -18,9 +18,9 @@ const list = s => s.trim().split(/\s+/);
 
 /* أعلام */
 cat('أعلام', 'flags', '!pic flags علم أي دولة هذا؟');
-for (const c of list(`iq sa tr us jp br ca gb  fr de it es ps eg kr cn  qa ae ma dz lb sy gr ch  se no pt ar in au mx za  jo kw hr is np lk al kg`)) {
-  const e = String.fromCodePoint(...[...c].map(x => 0x1F1E6 + x.charCodeAt(0) - 97)); const syria = `<clipPath id="r"><rect width="720" height="520" rx="80"/></clipPath><g clip-path="url(#r)"><rect width="720" height="520" fill="#fff"/><rect width="720" height="173" fill="#007a3d"/><rect y="347" width="720" height="173" fill="#111"/>${[180, 360, 540].map(x => `<path transform="translate(${x} 262)" fill="#ce1126" d="M0-62 15-19H59L23 8 36 50 0 24-36 50-23 8-59-19H-15Z"/>`).join('')}</g>`; // علم سوريا الحالي
-  put(svg(720, 520, c === 'sy' ? syria : at(e, 0, -100, 720)), `|${C[c].a}|${C[c].al}`);
+for (const c of list(`iq sa tr us jp br ca gb  fr de it es ps eg kr cn  ki sc ma mz bt md gr ch  se no pt ar in au mx za  jo kw hr is np lk al kg`)) {
+  const e = String.fromCodePoint(...[...c].map(x => 0x1F1E6 + x.charCodeAt(0) - 97));
+  put(svg(720, 520, at(e, 0, -100, 720)), `|${C[c].a}|${C[c].al}`);
 }
 /* خرائط */
 const F = topo.feature(W, W.objects.countries).features;
