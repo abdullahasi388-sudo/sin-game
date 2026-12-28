@@ -84,7 +84,7 @@ const canSwap = () => { if (S.teams[S.turn].life.swap) return false; const ci = 
 function questionView() {
   const o = S.open, t = S.teams[S.turn], h = firstLetter(o.a, o.options), life = (k, txt) => `<button id="L${k}" data-a="life" data-v="${k}" ${t.life[k] || o.show ? 'disabled' : ''}>${txt}</button>`;
   return `<section class="q"><header class="qh"><div><h2>${o.cat}، ${o.level} نقطة</h2><p>الدور على ${esc(nameOf(t, S.turn))}</p></div><button id="time" data-a="pause" aria-label="المؤقت، اضغط للإيقاف أو التشغيل"></button></header>
-<div class="card">${o.show ? `<p class="sm">${o.q}</p><p class="ans">${o.a}</p>` : `<p class="txt">${o.q}</p>${o.hint ? `<div class="hint">${h.label}<b>${h.ch}</b></div>` : ''}${o.opts ? `<div class="opts">${o.opts.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`}
+<div class="card">${o.show ? `<p class="sm">${o.q}</p><p class="ans">${o.a}</p>${o.alt?.length ? `<div class="alt"><b>تنقبل أيضاً</b><div>${o.alt.map(x => `<span>${x}</span>`).join('')}</div></div>` : ''}` : `<p class="txt">${o.q}</p>${o.hint ? `<div class="hint">${h.label}<b>${h.ch}</b></div>` : ''}${o.opts ? `<div class="opts">${o.opts.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`}
 ${o.call > 0 && !o.show ? `<div class="call"><h2>اتصال بصديق</h2><span class="big" id="callT">${o.call}</span><button id="endcall" data-a="endcall">إنهاء المكالمة</button></div>` : ''}</div>
 <div><div class="tools">${life('call', 'اتصال بصديق')}${life('opts', 'خيارات')}${life('hint', 'أول حرف')}<button id="swap" data-a="swap" ${o.show || !canSwap() ? 'disabled' : ''}>بدّل السؤال</button><button id="show" data-a="show">${o.show ? 'رجوع للسؤال' : 'كشف الجواب'}</button></div>
 <div class="who"><h3>منو جاوب صح؟</h3><div>${S.teams.map((x, i) => `<button id="w${i}" data-a="win" data-v="${i}" aria-pressed="${o.win === i}">${esc(nameOf(x, i))}</button>`).join('')}<button id="w-1" data-a="win" data-v="-1" aria-pressed="${o.win === -1}">محد جاوب</button><button id="next" class="red" data-a="next" ${o.win === null ? 'disabled' : ''}>التالي</button></div></div></div></section>`;
@@ -137,7 +137,7 @@ function ask(text, yes) {
   document.getElementById('askNo').onclick = () => d.close();
   d.showModal();
 }
-const newOpen = (cat, level, key, x) => ({ cat, level, key, q: x.q, a: x.a, options: x.options, time: 60, show: false, win: null, opts: null, hint: false, call: 0, paused: false });
+const newOpen = (cat, level, key, x) => ({ cat, level, key, q: x.q, a: x.a, options: x.options, alt: x.alt || [], time: 60, show: false, win: null, opts: null, hint: false, call: 0, paused: false });
 const A = {
   count(v) { S.count = +v; },
   cat(v) { const c = DB[v].cat; S.cats = S.cats.includes(c) ? S.cats.filter(x => x !== c) : S.cats.length < 6 ? [...S.cats, c] : S.cats; },
