@@ -93,3 +93,7 @@ console.log(db.length, 'فئة،', n, 'سؤال');
 if (err.length) { console.log(err.join('\n')); process.exit(1); }
 if (db.length !== 82) { console.log('الفئات ناقصة، ما انكتب db.js'); process.exit(1); }
 fs.writeFileSync(path.join(__dirname, '../db.js'), '// بنك أسئلة سين جيم — مولّد من tools/q*.txt\nwindow.DB = [\n' + db.map(c => ` { cat: ${JSON.stringify(c.cat)}, q: {\n` + LV.map(l => `  ${l}: [\n` + c.q[l].map(x => '   ' + JSON.stringify(x)).join(',\n') + '\n  ]').join(',\n') + '\n } }').join(',\n') + '\n];\n');
+// الرسومات الصغيرة بملف واحد حتى تنفتح أسرع (الخرائط تبقى ملفات منفصلة لأنها أكبر)
+const pics = {};
+for (const d of ['flags', 'focus', 'gray', 'pass', 'rebus']) for (const f of fs.readdirSync(path.join(__dirname, '../pics', d)).sort()) pics[`pics/${d}/${f}`] = fs.readFileSync(path.join(__dirname, '../pics', d, f), 'utf8');
+fs.writeFileSync(path.join(__dirname, '../pics.js'), '// رسومات الأعلام والجوازات والألغاز — مولّدة من مجلد pics\nwindow.PICS = {\n' + Object.entries(pics).map(([k, v]) => JSON.stringify(k) + ': ' + JSON.stringify(v)).join(',\n') + '\n};\n');

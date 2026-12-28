@@ -103,7 +103,7 @@ function mediaView(o) {
     if (o.show) return o.t === 'draw' ? '<canvas id="pad" width="900" height="500" aria-label="لوحة الرسم"></canvas>' : '';
     return `<div class="secret"><button id="peek" data-a="peek" aria-pressed="${!!o.peek}">${o.peek ? 'أخفي الكلمة' : 'شوف الكلمة'}</button>${o.peek ? `<b>${o.a}</b>` : `<small>${o.t === 'draw' ? 'الرسّام' : 'الممثل'} وحده يشوفها، والباقي يديرون وجههم</small>`}</div>${o.t === 'draw' ? '<canvas id="pad" width="900" height="500" aria-label="لوحة الرسم"></canvas><button id="wipe" data-a="wipe">امسح الرسم</button>' : ''}`;
   }
-  if (o.src) return `<div class="pic ${o.t}${o.show ? ' clear' : ''}"><img src="${o.t === 'zoom' && o.show ? o.src.replace('.jpg', 'f.jpg') : o.src}" alt="صورة السؤال"></div>`;
+  if (o.src) return `<div class="pic ${o.t}${o.show ? ' clear' : ''}"><img src="${o.t === 'zoom' && o.show ? o.src.replace('.jpg', 'f.jpg') : window.PICS?.[o.src] ? 'data:image/svg+xml,' + encodeURIComponent(PICS[o.src]).replace(/'/g, '%27') : o.src}" alt="صورة السؤال"></div>`;
   return '';
 }
 function questionView() {
