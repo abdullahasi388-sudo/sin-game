@@ -10,7 +10,17 @@ const SIZES = [6, 8, 12, 16]; // عدد الفئات بكل لعبة، يختا�
 const fat = n => n + (n > 10 ? ' فئة' : ' فئات');
 const LEVELS = [100, 200, 300, 400, 500];
 const TOTAL = DB.reduce((n, c) => n + LEVELS.reduce((m, l) => m + c.q[l].length, 0), 0);
-const GROUPS = [['إسلاميات', [0, 13]], ['كرة ورياضة', [13, 18], [45, 56]], ['جغرافيا وتاريخ', [18, 24], [66, 76]], ['ثقافة وعلوم', [24, 32]], ['دراسة ومهن', [39, 43]], ['ترفيه ومنوعات', [32, 39], [43, 45], [56, 59]], ['ولا كلمة ورسم', [59, 64]], ['ألغاز وتركيز', [64, 66], [76, 82]]];
+const GROUPS = [
+  ['إسلاميات', 'الأنبياء والرسل|قصص القرآن|القرآن الكريم|السيرة النبوية|الصحابة|التاريخ الإسلامي|غزوات ومعارك|أركان وعبادات|علماء المسلمين|مساجد ومقدسات|نساء في الإسلام|أحاديث وأذكار|معاني كلمات القرآن'],
+  ['كرة ورياضة', 'كرة القدم|كأس العالم|نجوم الكرة|دوريات وأندية|دوري أبطال أوروبا|مدربون|مسيرة لاعب|رقم اللاعب|اسم اللاعب|من سجل الهدف|ريال مدريد|برشلونة|رياضات متنوعة'],
+  ['خمن الصورة', 'من هو اللاعب|من عيونه|خمن الممثل الأجنبي|خمن الممثل التركي|خمن الممثل العربي|خمن الملعب|خمن المكان|خمن الفيلم|زووم'],
+  ['جغرافيا وتاريخ', 'الجغرافيا والعواصم|الدول العربية|تاريخ العالم|معالم حول العالم|أعلام وعملات|بحار ومحيطات|سياحة وسفر|عالم الطيران|ما هي الدولة|ما هي المدينة|رؤساء الدول|الحرب العالمية|لغات ولهجات|أعلام|خرائط|جوازات'],
+  ['ثقافة وعلوم', 'العلوم والطبيعة|الفضاء والكواكب|عالم الحيوان|جسم الإنسان والطب|أدب ولغة عربية|تقنية واختراعات|رياضيات وذكاء|معلومات عامة'],
+  ['دراسة ومهن', 'طب الأسنان|مصطلحات الصيدلة|هندسة الحاسوب|التمريض'],
+  ['ترفيه ومنوعات', 'شخصيات مشهورة|أفلام ومسلسلات|ممثلون سوريون|ممثلون أتراك|باب الحارة|الزير سالم|طقم فنان عربي|أنمي|ألعاب الفيديو|عالم السيارات|أكلات ومطبخ|ألغاز وأمثال'],
+  ['ولا كلمة ورسم', 'ولا كلمة|ولا كلمة عامة|ولا كلمة أمثال|ولا كلمة كروية|رسم'],
+  ['ألغاز وتركيز', 'بدون نقاط|كلمات معكوسة|لون الصورة|ركز شوي']
+].map(([g, l]) => [g, l.split('|')]);
 
 /* ===== نظام عدم التكرار =====
    السؤال يُسحب لحظة فتح الخانة ويُسجل مستخدماً قبل أن يظهر، فلا يرجع أبداً
@@ -36,6 +46,16 @@ function draw(cat, level) {
   }
   return null;
 }
+/* ===== سجل الأسئلة ونقله بين الأجهزة =====
+   كل سؤال له رمز من 6 أحرف. الكود ينضاف على سجل الجهاز الثاني وما يحذف منه شي. */
+const ALL = DB.flatMap(c => LEVELS.flatMap(l => c.q[l].map(x => ({ x, cat: c.cat, level: l }))));
+const hash = k => { let a = 2166136261, b = 5381; for (const ch of k) { a = Math.imul(a ^ ch.codePointAt(0), 16777619); b = Math.imul(b, 33) + ch.codePointAt(0) | 0; } return ((a ^ b * 7) >>> 2).toString(36).padStart(6, '0'); };
+const makeCode = () => { const u = used(); return 'SJ1.' + ALL.filter(({ x }) => isSeen(u, x)).map(({ x }) => hash(keyOf(x))).join('') + '.'; };
+function readCode(t) {
+  const m = String(t).replace(/\s+/g, '').match(/SJ1\.((?:[0-9a-z]{6})*)\./); if (!m) return null;
+  const h = new Set(m[1].match(/.{6}/g) || []), u = used(), add = ALL.filter(({ x }) => h.has(hash(keyOf(x))) && !u.has(keyOf(x))).map(({ x }) => keyOf(x));
+  store.set(USED, [...u, ...add]); return add.length;
+}
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 /* ===== تلميح أول حرف: بدون «ال» التعريف ===== */
@@ -52,9 +72,12 @@ function firstLetter(ans, options = []) {
 /* ===== الحالة ===== */
 const fresh = () => ({ phase: 'setup', count: 2, nc: 8, names: ['الفريق الأول', 'الفريق الثاني', 'الفريق الثالث', 'الفريق الرابع'], cats: [], teams: [], turn: 0, done: {}, open: null });
 let S = Object.assign(fresh(), store.get(GAME, {}));
+if (S.phase === 'log') S.phase = 'setup';
+// سؤال مفتوح انحذفت صورته أو صوته بتحديث جديد
+if (S.open && (S.open.src || S.open.img) && !ALL.some(({ x }) => x.src === S.open.src && x.img === S.open.img)) S.open = null;
 // لعبة محفوظة بيها فئة انحذفت أو تغير اسمها: نرتب الخانات من جديد
 {
-  const RENAMED = { 'كرتون وأنمي': 'أنمي' }, has = c => DB.some(d => d.cat === c);
+  const RENAMED = { 'كرتون وأنمي': 'أنمي', 'خمن الصورة': 'خمن الفيلم', 'ممثلون سوريون وأتراك': 'ممثلون سوريون' }, has = c => DB.some(d => d.cat === c);
   const old = S.cats.map(c => RENAMED[c] || c), idx = {}; let n = 0;
   old.forEach((c, i) => { if (has(c)) idx[i] = n++; });
   const move = k => { const [i, l] = k.split('-'); return i in idx ? idx[i] + '-' + l : null; };
@@ -81,12 +104,20 @@ function setupView() {
 <section class="setup"><div class="wrap"><h2>الفرق</h2><div class="teams"><div class="seg" role="group" aria-label="عدد الفرق">${[2, 3, 4].map(n => `<button id="n${n}" data-a="count" data-v="${n}" aria-pressed="${S.count === n}">${n}</button>`).join('')}</div>
 ${S.names.slice(0, S.count).map((n, i) => `<label>اسم الفريق ${i + 1}<input id="name${i}" data-name="${i}" maxlength="24" value="${esc(n)}"></label>`).join('')}</div>
 <div class="row"><h2>اختاروا ${fat(S.nc)}</h2><div class="seg" role="group" aria-label="عدد الفئات">${SIZES.map(n => `<button id="z${n}" data-a="size" data-v="${n}" aria-pressed="${S.nc === n}" ${avail < n ? 'disabled' : ''}>${n}</button>`).join('')}</div><div><button id="rnd" data-a="random">اختيار عشوائي</button> <button id="clr" data-a="clear" ${S.cats.length ? '' : 'disabled'}>مسح</button></div></div>
-${GROUPS.map(([g, ...rs]) => `<h3>${g}</h3><div class="cats">${rs.flatMap(([a, b]) => DB.slice(a, b).map((c, i) => [c, a + i])).map(([c, i]) => {
+${GROUPS.map(([g, rs]) => `<h3>${g}</h3><div class="cats">${rs.map(n => [DB.find(c => c.cat === n), DB.findIndex(c => c.cat === n)]).map(([c, i]) => {
     const on = S.cats.includes(c.cat), left = unused(c.cat).length;
     return `<button class="cat" id="c${i}" data-a="cat" data-v="${i}" aria-pressed="${on}" ${left < 5 || (ready && !on) ? 'disabled' : ''}>${c.cat}<small>${left < 5 ? 'خلصت أسئلتها' : 'باقي ' + left + ' سؤال'}</small></button>`;
   }).join('')}</div>`).join('')}
-<p class="left">انسحب ${u} سؤال من أصل ${TOTAL}، وما راح يرجعون.</p><p class="co">${CO}</p></div></section>
+<div class="hist"><p class="left">انسحب ${u} سؤال من أصل ${TOTAL}، وما راح يرجعون.</p><button id="tolog" data-a="log">الأسئلة الي طلعت</button><button id="tomove" data-a="move">نقل السجل لجهاز ثاني</button></div><p class="co">${CO}</p></div></section>
 <div class="go"><div><span>${S.cats.length} من ${fat(S.nc)}</span><button id="start" class="red" data-a="start" ${ready ? '' : 'disabled'}>ابدأ اللعبة</button></div></div>`;
+}
+// الأسئلة الي طلعت مع أجوبتها، مرتبة حسب الفئة
+function logView() {
+  const u = used(), seen = ALL.filter(({ x }) => isSeen(u, x)), by = new Map();
+  for (const s of seen) by.set(s.cat, [...(by.get(s.cat) || []), s]);
+  return `<header class="top"><h1>الأسئلة الي طلعت</h1><button id="back" data-a="back">رجوع</button></header>
+<section class="log"><p>${seen.length ? `${seen.length} سؤال من ${fat(by.size)}. اضغطوا على الفئة حتى تشوفون أسئلتها وأجوبتها.` : 'بعد ما طلع أي سؤال على هذا الجهاز.'}</p>
+${[...by].map(([c, l]) => `<details><summary>${c}<small>${l.length} من 40</small></summary><ol>${l.map(({ x, level }) => `<li><b>${level}</b>${x.img || x.t === 'img' || x.t === 'zoom' ? `<img loading="lazy" src="${x.img || picSrc(x.src)}" alt="">` : ''}<span>${x.q}</span><strong>${x.a}</strong></li>`).join('')}</ol></details>`).join('')}</section><footer>${CO}</footer>`;
 }
 function boardView() {
   return `<header class="top"><h1>سين جيم</h1><button id="quit" data-a="quit">إنهاء اللعبة</button></header>
@@ -96,6 +127,7 @@ function boardView() {
 // التبديل مسموح فقط إذا بقي عدد كافٍ لبقية خانات الفئة
 // تبديل السؤال: مرة وحدة لكل فريق بكل اللعبة
 const canSwap = () => { if (S.teams[S.turn].life.swap) return false; const ci = S.cats.indexOf(S.open.cat); const need = LEVELS.filter(l => !S.done[ci + '-' + l]).length; return unused(S.open.cat).length > need; };
+const picSrc = s => window.PICS?.[s] ? 'data:image/svg+xml,' + encodeURIComponent(PICS[s]).replace(/'/g, '%27') : s;
 // صورة أو صوت أو تمثيل أو رسم، حسب نوع السؤال
 function mediaView(o) {
   if (o.img) return `<img class="eye" src="${o.img}" alt="صورة عين شخص مشهور">`;
@@ -104,7 +136,7 @@ function mediaView(o) {
     if (o.show) return o.t === 'draw' ? '<canvas id="pad" width="900" height="500" aria-label="لوحة الرسم"></canvas>' : '';
     return `<div class="secret"><button id="peek" data-a="peek" aria-pressed="${!!o.peek}">${o.peek ? 'أخفي الكلمة' : 'شوف الكلمة'}</button>${o.peek ? `<b>${o.a}</b>` : `<small>${o.t === 'draw' ? 'الرسّام' : 'الممثل'} وحده يشوفها، والباقي يديرون وجههم</small>`}</div>${o.t === 'draw' ? '<canvas id="pad" width="900" height="500" aria-label="لوحة الرسم"></canvas><button id="wipe" data-a="wipe">امسح الرسم</button>' : ''}`;
   }
-  if (o.src) return `<div class="pic ${o.t}${o.show ? ' clear' : ''}"><img src="${o.t === 'zoom' && o.show ? o.src.replace('.jpg', 'f.jpg') : window.PICS?.[o.src] ? 'data:image/svg+xml,' + encodeURIComponent(PICS[o.src]).replace(/'/g, '%27') : o.src}" alt="صورة السؤال"></div>`;
+  if (o.src) return `<div class="pic ${o.t}${o.show ? ' clear' : ''}"><img src="${o.t === 'zoom' && o.show ? o.src.replace('.jpg', 'f.jpg') : picSrc(o.src)}" alt="صورة السؤال"></div>`;
   return '';
 }
 function questionView() {
@@ -121,7 +153,7 @@ function endView() {
 }
 function render(top) {
   const f = document.activeElement?.id;
-  app.innerHTML = S.phase === 'setup' ? setupView() : S.phase === 'ended' ? endView() : S.open ? questionView() : boardView();
+  app.innerHTML = S.phase === 'setup' ? setupView() : S.phase === 'log' ? logView() : S.phase === 'ended' ? endView() : S.open ? questionView() : boardView();
   if (S.open) { paintTime(); paintPad(); }
   if (top) scrollTo(0, 0);
   if (f) document.getElementById(f)?.focus({ preventScroll: true });
@@ -135,7 +167,6 @@ function paintTime() {
   el.textContent = o.paused ? 'Ⅱ' : o.time;
   el.style.setProperty('--p', o.time / 60 * 100 + '%');
   el.classList.toggle('end', o.time <= 10);
-  document.querySelector('.pic.blur')?.style.setProperty('--b', (o.time / 60 * 7).toFixed(2) + 'cqw'); // الصورة تتوضح مع الوقت
 }
 setInterval(() => {
   const o = S.open;
@@ -188,7 +219,18 @@ function ask(text, yes) {
   d.showModal();
 }
 const newOpen = (cat, level, key, x) => (hush(), lines = [], { cat, level, key, q: x.q, a: x.a, options: x.options, alt: x.alt || [], img: x.img, k: x.k, t: x.t, src: x.src, peek: false, credit: x.credit, time: 60, show: false, win: null, opts: null, hint: false, call: 0, paused: false });
+function moveDialog() {
+  const d = document.getElementById('move'), out = document.getElementById('mvOut'), inp = document.getElementById('mvIn'), msg = document.getElementById('mvMsg');
+  out.value = makeCode(); inp.value = ''; msg.textContent = '';
+  document.getElementById('mvCopy').onclick = async () => { out.select(); try { await navigator.clipboard.writeText(out.value); } catch (e) { document.execCommand('copy'); } msg.textContent = 'انتسخ الكود. ارسلوه لنفسكم وافتحوا اللعبة بالجهاز الثاني.'; };
+  document.getElementById('mvAdd').onclick = () => { const n = readCode(inp.value); msg.textContent = n === null ? 'الكود ناقص أو غلط. انسخوه كامل من أوله لآخره.' : n ? `انضاف ${n} سؤال للسجل، وما راح يطلعون هنا.` : 'كل أسئلة هذا الكود مسجلة هنا من قبل.'; if (n) { out.value = makeCode(); render(); } };
+  document.getElementById('mvClose').onclick = () => d.close();
+  d.showModal();
+}
 const A = {
+  log() { S.phase = 'log'; return true; },
+  back() { S.phase = 'setup'; return true; },
+  move() { moveDialog(); },
   count(v) { S.count = +v; },
   size(v) { S.nc = +v; S.cats = S.cats.slice(0, S.nc); },
   cat(v) { const c = DB[v].cat; S.cats = S.cats.includes(c) ? S.cats.filter(x => x !== c) : S.cats.length < S.nc ? [...S.cats, c] : S.cats; },

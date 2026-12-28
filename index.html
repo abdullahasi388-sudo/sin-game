@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>لعبة سين جيم</title>
-<meta name="claude:search" content="لعبة أسئلة وأجوبة عربية جماعية بأسلوب سين جيم، من فريقين إلى أربعة فرق. يختار اللاعبون 8 فئات من 82 ويفتحون أسئلة من 100 إلى 500 نقطة مع مؤقت ووسائل مساعدة. تصميم فيروزي ورماني مستوحى من البلاط. Arabic trivia quiz board game, Jeopardy style.">
+<meta name="claude:search" content="لعبة أسئلة وأجوبة عربية جماعية بأسلوب سين جيم، من فريقين إلى أربعة فرق. يختار اللاعبون من 6 إلى 16 فئة من 84 ويفتحون أسئلة من 100 إلى 500 نقطة مع مؤقت ووسائل مساعدة. تصميم فيروزي ورماني مستوحى من البلاط. Arabic trivia quiz board game, Jeopardy style.">
 <meta name="theme-color" content="#07525a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -14,6 +14,10 @@
 <body>
 <main id="app"></main>
 <dialog id="ask"><p id="askText"></p><div><button id="askYes" class="red">نعم</button><button id="askNo">إلغاء</button></div></dialog>
+<dialog id="move"><h2>نقل السجل لجهاز ثاني</h2>
+<label>1. انسخوا هذا الكود<textarea id="mvOut" readonly rows="3" dir="ltr"></textarea></label><button id="mvCopy" class="red">نسخ الكود</button>
+<label>2. بالجهاز الثاني الصقوه هنا<textarea id="mvIn" rows="3" dir="ltr" placeholder="SJ1..."></textarea></label><button id="mvAdd">إضافة للسجل</button>
+<p id="mvMsg" role="status"></p><button id="mvClose">إغلاق</button></dialog>
 <script src="db.js"></script>
 <script src="pics.js"></script>
 <script src="app.js"></script>

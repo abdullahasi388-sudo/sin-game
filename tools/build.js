@@ -2,10 +2,11 @@
 // الصيغة: سؤال|جواب|خطأ|خطأ|خطأ|بديل،بديل،بديل  — وسطر # ينقل للمستوى التالي
 // سطر قصير «سؤال|جواب|بدائل»: الخيارات الغلط تنسحب من أجوبة نفس الفئة
 // وبعد اسم الفئة ممكن سطر «!نوع مجلد نص السؤال»، والأسطر تبدي بـ | وملفاتها مرقمة بالتسلسل
-// و{pic:مجلد} أو {say:نص المعلق} قبل السؤال تربطه بصورة أو صوت
+// و{pic:مجلد} قبل السؤال تربطه بصورة، و{n:41} تحدد رقم ملف الصورة
 // "=7" تولّد بدائل الرقم تلقائياً، و"y1945" بدائل السنة
 const fs = require('fs'), path = require('path');
 const norm = s => s.replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/[^\p{L}\p{N}+#]/gu, '');
+const COUNT = 84; // عدد الفئات
 const LV = [100, 200, 300, 400, 500];
 const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const U = ['صفر', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
@@ -42,21 +43,21 @@ for (let f = 1; f <= 14; f++) {
     if (r[0] === '@') { li = 0; num = 0; dir = null; c = { cat: r.slice(1).trim(), q: Object.fromEntries(LV.map(l => [l, []])) }; db.push(c); continue; }
     if (r.trim() === '#') { li++; continue; }
     if (r[0] === '!') { const m = r.match(/^!(\S+) (.*)$/), md = /^[a-z]/.test(m[2]); dir = { t: m[1], d: md ? m[2].split(' ')[0] : '', q: md ? m[2].replace(/^\S+ /, '') : m[2] }; continue; }
-    const pre = r.match(/^\{(\w+):([^}]*)\}/);
+    let pre = r.match(/^\{(\w+):([^}]*)\}/); const no = pre && pre[1] === 'n' ? +pre[2] : 0; if (no) pre = null; // {n:41} يحدد رقم الملف
     if (dir || pre || r.split('|').length === 3) {
       const x = r.replace(/^\{[^}]*\}/, '').split('|').map(s => s.trim()); num++;
       if (x.length !== 3 && x.length !== 6) { err.push('صيغة: ' + r); continue; }
       const o = x.length === 6 ? x.slice(1, 5) : null, a = x[1], q = x[0] || dir.q;
       if (c.cat === 'مسيرة لاعب') x[0] = q;
-      const T = { img: ['img', 'pics/players', 'jpg'], pic: ['img', 'pics/' + (dir ? dir.d : pre && pre[2]), 'svg'], blur: ['blur', 'pics/blur', 'jpg'], zoom: ['zoom', 'pics/zoom', 'jpg'], undot: ['img', 'pics/undot', 'png'], snd: ['snd', 'snd/fx', 'mp3'], rev: ['snd', 'snd/rev', 'mp3'], say: ['snd', 'snd/say', 'mp3'], act: ['act'], draw: ['draw'] }[pre ? pre[1] : dir ? dir.t : 'txt'];
-      const src = T && T[1] ? `${T[1]}/${two(num)}.${T[2]}` : undefined, k = src || (T ? c.cat + ':' + a : q);
+      const T = { pic: ['img', 'pics/' + (dir ? dir.d : pre && pre[2]), 'svg'], zoom: ['zoom', 'pics/zoom', 'jpg'], photo: ['img', 'pics/' + (dir ? dir.d : ''), 'jpg'], undot: ['img', 'pics/undot2', 'png'], rev: ['snd', 'snd/rev', 'mp3'], act: ['act'], draw: ['draw'] }[pre ? pre[1] : dir ? dir.t : 'txt'];
+      const src = T && T[1] ? `${T[1]}/${two(no || num)}.${T[2]}` : undefined, k = src || (T ? c.cat + ':' + a : q);
       if (src && !fs.existsSync(path.join(__dirname, '..', src))) err.push('ملف ناقص: ' + src);
       if (new Set(o || [1, 2, 3, 4]).size !== 4) err.push('خيارات: ' + r);
       const al = alts(a, x[x.length - 1], new Set((o || []).slice(1).map(norm)));
       if (al.length < 3) err.push('بدائل ناقصة: ' + r);
       if (seen.has(norm(k))) err.push('مكرر: ' + k); seen.set(norm(k), 1);
       const m = media[src];
-      if (/^pics\/(players|blur|zoom)|^snd\/fx/.test(src) && !m) err.push('بلا مصدر: ' + src);
+      if (/^pics\/.*jpg$/.test(src) && !m) err.push('بلا مصدر: ' + src);
       c.q[LV[li]].push({ q: c.cat === 'مسيرة لاعب' ? 'من لعب لهذه الأندية بالترتيب؟ ' + q : q, a, options: o, alt: al, ...(T ? { k, t: T[0], src } : {}), ...(m ? { credit: `${m.by || 'بلا اسم'}، ${m.lic}، من ${m.src}` } : {}) }); n++; continue;
     }
     const x = r.split('|').map(s => s.trim()), o = x.slice(1, 5);
@@ -68,7 +69,7 @@ for (let f = 1; f <= 14; f++) {
     const id = (x[0].match(/^عين:(\d+)$/) || [])[1];
     if (id) {
       const img = `eyes/${id}.jpg`; if (!eyes[id] || !fs.existsSync(path.join(__dirname, '..', img))) err.push('صورة ناقصة: ' + r);
-      c.q[LV[li]].push({ q: li < 3 ? 'لمن هاتان العينان؟' : 'لمن هذه العين؟', a: x[1], options: o, alt: al, img, credit: eyes[id]?.credit }); n++; continue;
+      c.q[LV[li]].push({ q: 'لمن هاتان العينان؟', a: x[1], options: o, alt: al, img, credit: eyes[id]?.credit }); n++; continue;
     }
     const k = norm(x[0]); if (seen.has(k)) err.push('مكرر: ' + x[0]); seen.set(k, 1);
     if (norm(x[0]).includes(norm(x[1])) && x[1].length > 3) console.log('تلميح:', x[0], '=', x[1]);
@@ -102,11 +103,13 @@ all.forEach((x, i) => {
   for (const o of old) if (same(x, o)) console.log('يشبه قديم:', x.q, '<>', o.q, '=', x.a);
   for (let j = i + 1; j < all.length; j++) if (same(x, all[j])) console.log('يشبه جديد:', x.q, '<>', all[j].q, '=', x.a);
 });
+// كود نقل السجل بين الأجهزة يعتمد على رمز قصير لكل سؤال، فلازم ما يتكرر
+const hs = new Map(); for (const c of db) for (const l of LV) for (const x of c.q[l]) { const k = x.k || x.img || x.q; let a = 2166136261, b = 5381; for (const ch of k) { a = Math.imul(a ^ ch.codePointAt(0), 16777619); b = Math.imul(b, 33) + ch.codePointAt(0) | 0; } const h = ((a ^ b * 7) >>> 2).toString(36).padStart(6, '0'); if (hs.has(h)) err.push('رمز مكرر: ' + k + ' / ' + hs.get(h)); hs.set(h, k); }
 console.log(db.length, 'فئة،', n, 'سؤال');
 if (err.length) { console.log(err.join('\n')); process.exit(1); }
-if (db.length !== 82) { console.log('الفئات ناقصة، ما انكتب db.js'); process.exit(1); }
+if (db.length !== COUNT) { console.log('الفئات ناقصة، ما انكتب db.js'); process.exit(1); }
 fs.writeFileSync(path.join(__dirname, '../db.js'), '// بنك أسئلة سين جيم — مولّد من tools/q*.txt\nwindow.DB = [\n' + db.map(c => ` { cat: ${JSON.stringify(c.cat)}, q: {\n` + LV.map(l => `  ${l}: [\n` + c.q[l].map(x => '   ' + JSON.stringify(x)).join(',\n') + '\n  ]').join(',\n') + '\n } }').join(',\n') + '\n];\n');
 // الرسومات الصغيرة بملف واحد حتى تنفتح أسرع (الخرائط تبقى ملفات منفصلة لأنها أكبر)
 const pics = {};
-for (const d of ['flags', 'focus', 'gray', 'pass', 'rebus']) for (const f of fs.readdirSync(path.join(__dirname, '../pics', d)).sort()) pics[`pics/${d}/${f}`] = fs.readFileSync(path.join(__dirname, '../pics', d, f), 'utf8');
+for (const d of ['flags', 'focus2', 'gray', 'pass', 'films']) for (const f of fs.readdirSync(path.join(__dirname, '../pics', d)).sort()) pics[`pics/${d}/${f}`] = fs.readFileSync(path.join(__dirname, '../pics', d, f), 'utf8');
 fs.writeFileSync(path.join(__dirname, '../pics.js'), '// رسومات الأعلام والجوازات والألغاز — مولّدة من مجلد pics\nwindow.PICS = {\n' + Object.entries(pics).map(([k, v]) => JSON.stringify(k) + ': ' + JSON.stringify(v)).join(',\n') + '\n};\n');

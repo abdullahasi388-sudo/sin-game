@@ -80,49 +80,6 @@ for (const r of PS.replace(/#(?=[a-z]{2}\|)/g, '').split('\n')) {
   put(svg(520, 720, `<rect x="30" y="20" width="460" height="680" rx="26" fill="${col}"/><rect x="30" y="20" width="26" height="680" fill="#000" opacity=".22"/><g fill="none" stroke="#d9b95b" stroke-width="7"><circle cx="265" cy="360" r="92"/><path d="M173 360h184M265 268v184M195 305q70 34 140 0M195 415q70-34 140 0"/><ellipse cx="265" cy="360" rx="42" ry="92"/><rect x="225" y="622" width="80" height="44" rx="6"/><circle cx="265" cy="644" r="12"/></g><g fill="#e6cc7a" font-family="Tahoma,Arial,sans-serif" font-weight="700" text-anchor="middle">${L.map((x, i) => `<text x="268" y="${i === L.length - 1 ? 560 : 120 + i * 60}" ${/[؀-ۿ]/.test(x) ? 'direction="rtl" ' : ''}font-size="${x.length > 20 ? 25 : x.length > 13 ? 32 : 42}">${x}</text>`).join('')}</g>`), `|${C[c].a}|${C[c].al}`);
 }
 /* خمن الصورة */
-cat('خمن الصورة', 'rebus', '!pic rebus اربط الصور، ما الجواب؟');
-const R = `☀️🌻|دوار الشمس|عباد الشمس،Sunflower،وردة الشمس
-🐝🏠|خلية النحل|بيت النحل،Beehive،منحلة
-🔥🚒👨‍🚒|إطفائي|رجل إطفاء،Firefighter،اطفائي،رجال الإطفاء
-🕷️👨|سبايدر مان|الرجل العنكبوت،Spider-Man،العنكبوت
-🦇👨|باتمان|الرجل الوطواط،Batman،الوطواط
-🐱🐭|توم وجيري|Tom and Jerry،القط والفأر،توم اند جيري
-❄️👸|ملكة الثلج|فروزن،Frozen،إلسا
-🚢🧊💔|تيتانيك|Titanic،تايتانيك،السفينة الغارقة
-🦁👑|الأسد الملك|The Lion King،ملك الغابة،سيمبا
-🐟🔍|البحث عن نيمو|نيمو،Finding Nemo،السمكة نيمو
-👸🍎💤|بياض الثلج|سنووايت،Snow White،بياض الثلج والأقزام
-👠🕛🎃|سندريلا|Cinderella،ساندريلا،سندريللا
-🐼🥋|كونغ فو باندا|Kung Fu Panda،الباندا المقاتل،باندا الكونغ فو
-🧞‍♂️🪔|علاء الدين|Aladdin،المصباح السحري،مصباح علاء الدين
-👧🐺🧺|ليلى والذئب|ذات الرداء الأحمر،Red Riding Hood،ليلى الحمراء
-⚡👓🧙|هاري بوتر|Harry Potter،الساحر الصغير،هاري
-🧔4️⃣0️⃣💰|علي بابا والأربعون حرامي|علي بابا،Ali Baba،الأربعين حرامي
-🐢🐇🏁|السلحفاة والأرنب|سباق السلحفاة والأرنب،Tortoise and Hare،الأرنب والسلحفاة
-🏴‍☠️🌊⚓|قراصنة الكاريبي|Pirates of the Caribbean،القراصنة،جاك سبارو
-🦖🏞️|حديقة الديناصورات|جوراسيك بارك،Jurassic Park،الديناصورات
-🌧️👨|رجل المطر|Rain Man،رين مان،الرجل الممطر
-🤥👃🪵|بينوكيو|Pinocchio،بينوكو،الدمية الخشبية
-🐒🍌🤴|كينغ كونغ|King Kong،كنغ كونغ،القرد العملاق
-👨‍🍳🐀🇫🇷|راتاتوي|خلطبيطة بالصلصة،Ratatouille،الفأر الطباخ
-🐦✋🌳🔟|عصفور باليد ولا عشرة على الشجرة|عصفور باليد،عصفور في اليد،عصفور باليد خير من عشرة
-🗣️🥈🤫🥇|السكوت من ذهب|الكلام من فضة والسكوت من ذهب،السكوت ذهب،الكلام فضة
-🐒👁️👩🦌|القرد في عين أمه غزال|القرد بعين أمه غزال،قرد وغزال،القرد بعين امه غزال،القرد بعين أمه غزالة
-⏰🗡️|الوقت كالسيف|الوقت سيف،الوقت كالسيف إن لم تقطعه قطعك،Time is a sword
-😂🚫❓|الضحك بلا سبب قلة أدب|الضحك بدون سبب،ضحك بلا سبب،الضحك من غير سبب
-🌬️⛵🚫|تجري الرياح بما لا تشتهي السفن|الرياح بما لا تشتهي السفن،رياح وسفن،تأتي الرياح بما لا تشتهي السفن
-🐪🌾💥|القشة التي قصمت ظهر البعير|القشة الأخيرة،قصمت ظهر البعير،قشة قصمت ظهر البعير
-👋🚫👏|يد واحدة ما تصفق|إيد وحدة ما تصفق،اليد الواحدة لا تصفق،يد وحدة
-🇬🇧👑♟️📺|مناورة الملكة|ذا كوينز غامبيت،The Queen's Gambit،مسلسل الشطرنج
-🤫🐑🐑|صمت الحملان|The Silence of the Lambs،سكوت الحملان،هانيبال
-💨👩🏚️|ذهب مع الريح|Gone with the Wind،ذهبت مع الريح،مع الريح
-⏳🚗⚡|العودة إلى المستقبل|Back to the Future،عودة إلى المستقبل،الرجوع للمستقبل
-🌍🎈8️⃣0️⃣|حول العالم في ثمانين يوماً|80 يوم حول العالم،Around the World in 80 Days،حول العالم ب80 يوم
-👴🌊🎣|العجوز والبحر|الشيخ والبحر،The Old Man and the Sea،العجوز والسمكة
-👃🌹🗡️🇫🇷|سيرانو دي برجراك|سيرانو،Cyrano de Bergerac،صاحب الأنف الطويل
-🦢🩰🎼|بحيرة البجع|Swan Lake،بحيرة البجعات،باليه تشايكوفسكي`;
-const seg = s => [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(s)].map(x => x.segment);
-for (const r of R.split('\n')) { const [e, ...x] = r.split('|'), E = seg(e), s = 220, w = E.length * s + (E.length - 1) * 70 + 80; put(svg(w, 300, E.map((y, i) => at(y, 40 + i * (s + 70), 40, s) + (i ? `<path d="M${40 + i * (s + 70) - 55} 150h40M${40 + i * (s + 70) - 35} 130v40" stroke="#d42b48" stroke-width="10" stroke-linecap="round"/>` : '')).join(''), '#d9f3f0'), `|${x[0]}|${x[1]}`); }
 /* لون الصورة */
 cat('لون الصورة', 'gray');
 const Q = `🍌|ما لون الموز الناضج؟|أصفر
@@ -167,22 +124,74 @@ const Q = `🍌|ما لون الموز الناضج؟|أصفر
 🦒|ما لون لسان الزرافة الغالب؟|أسود`;
 const CO = { 'أصفر': 'صفراء،Yellow،لون أصفر', 'أحمر': 'حمراء،Red،لون أحمر', 'برتقالي': 'برتقالية،Orange،لون برتقالي', 'أخضر': 'خضراء،Green،لون أخضر', 'بنفسجي': 'أرجواني،Purple،لون بنفسجي', 'رمادي': 'رصاصي،Gray،لون رمادي', 'أبيض': 'بيضاء،White،لون أبيض', 'أسود': 'سوداء،Black،لون أسود', 'وردي': 'زهري،Pink،لون وردي', 'أزرق': 'زرقاء،Blue،لون أزرق' };
 for (const r of Q.split('\n')) { const [e, q, a] = r.split('|'); put(svg(420, 420, `<filter id="g"><feColorMatrix type="saturate" values="0"/></filter><g filter="url(#g)">${at(e, 40, 40, 340)}</g>`, '#e9e9e9'), `{pic:gray}${q}|${a}|${CO[a]}`); }
-/* ركز شوي */
-cat('ركز شوي', 'focus');
-const SETS = [['🍎', '🍅', '🍒'], ['🐶', '🐺', '🦊'], ['⚽', '🏐', '🎱'], ['🚗', '🚕', '🚙'], ['😀', '😃', '😄'], ['🌹', '🌷', '🌺'], ['🐟', '🐠', '🐡'], ['⭐', '🌟', '✨'], ['🍋', '🍌', '🌽'], ['🐥', '🐤', '🐣']];
-const NAMES = { '🍎': 'تفاحة', '🐶': 'وجه كلب', '⚽': 'كرة قدم', '🚗': 'سيارة حمراء', '🌹': 'وردة جوري', '🐟': 'سمكة زرقاء', '🍋': 'ليمونة' };
-const KEYS = Object.keys(NAMES), nums = 'الأول الثاني الثالث الرابع الخامس السادس السابع الثامن'.split(' ');
+/* ركز شوي: عدّ رمز بين أشباهه، رمز واحد مختلف، رمز بلا توأم، ورقم بين أرقام تشبهه */
+cat('ركز شوي', 'focus2');
+seed = 2027;
 const opt = (n, hi) => { const s = new Set(); while (s.size < 3) { const v = Math.max(1, n + rnd(7) - 3); if (v !== n && (!hi || v <= hi)) s.add(v); } return [...s].join('|'); };
-const PAIR = [['😀', '😃'], ['🙂', '🙃'], ['🕐', '🕑'], ['🐥', '🐤'], ['🚕', '🚖'], ['🌕', '🌝'], ['👨‍🦰', '👨‍🦱'], ['🔵', '🫐'], ['😺', '😸'], ['💿', '📀'], ['🌗', '🌓'], ['😐', '😑'], ['🔒', '🔓'], ['✋', '🖐️'], ['🐭', '🐹'], ['📗', '📘'], ['🙍', '🙎'], ['🦌', '🫎'], ['👵', '👩‍🦳'], ['🕒', '🕘']];
+const COUNT = [['🍎', '🍅', 'تفاحة'], ['🐶', '🐻', 'وجه كلب'], ['⚽', '🏐', 'كرة قدم'], ['🌹', '🌷', 'وردة جوري'], ['🐟', '🐠', 'سمكة زرقاء'], ['🍋', '🍌', 'ليمونة'], ['😃', '😄', 'وجه عيونه مفتوحة'], ['🐺', '🦝', 'وجه ذئب'], ['🚕', '🚖', 'تاكسي مصور من الجنب'], ['🕐', '🕑', 'ساعة تشير إلى الواحدة']];
+const PAIR = [['😀', '😃'], ['🐥', '🐤'], ['🌕', '🌝'], ['😺', '😸'], ['🌗', '🌓'], ['🔒', '🔓'], ['🕐', '🕑'], ['🕒', '🕘'], ['😐', '😑'], ['🙍', '🙎']];
+const TWIN = [...'🐶🐱🐭🐹🐰🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵🐔🐧🐦🐤🐺🐗🐴🦄🐝🐛🦋🐌🐞🐜🦂🐢🐍🦎🐙🦑🦐🦀🐡'], DIG = [['6', '9', '8'], ['8', '3', '6'], ['O', 'Q', 'C'], ['M', 'N', 'W']];
 for (let l = 0; l < 5; l++) for (let i = 0; i < 8; i++) {
-  const w = 6 + l * 1, h = 4 + Math.floor(l / 2) + (l > 1 ? 1 : 0), s = 84, defs = {}, cell = (e, x, y) => { defs[e] ??= 'e' + Object.keys(defs).length; return `<use href="#${defs[e]}" x="${x * s + 10}" y="${y * s + 10}"/>`; };
-  const wrap = b => svg(w * s + 4, h * s + 4, `<defs>${Object.entries(defs).map(([e, d]) => `<g id="${d}"><g transform="scale(1.8)">${emo(e)}</g></g>`).join('')}</defs>${b}`, '#ffffff');
-  if (i % 2 === 0) {
-    const key = KEYS[(l * 3 + i / 2) % KEYS.length], set = SETS.find(x => x[0] === key), n = 5 + l * 3 + rnd(4), cells = shuf([...Array(n).fill(key), ...Array.from({ length: w * h - n }, () => set[1 + rnd(2)])]);
-    put(wrap(cells.map((e, j) => cell(e, j % w, Math.floor(j / w))).join('')), `{pic:focus}كم ${NAMES[key]} في الصورة؟|${n}|${opt(n)}|=${n}`);
+  const s = 84, defs = {}, W0 = [8, 9, 11, 12, 14][l], H0 = [5, 6, 7, 8, 10][l];
+  const cell = (e, x, y, turn = 0) => { defs[e] ??= 'e' + Object.keys(defs).length; return `<use href="#${defs[e]}" x="${x * s + 10}" y="${y * s + 10}"${turn ? ` transform="rotate(${turn} ${x * s + 42} ${y * s + 42})"` : ''}/>`; };
+  const wrap = (w, h, b) => svg(w * s + 4, h * s + 4, `<defs>${Object.entries(defs).map(([e, d]) => `<g id="${d}"><g transform="scale(1.8)">${emo(e)}</g></g>`).join('')}</defs>${b}`, '#ffffff');
+  const at2 = (w, f) => (e, j) => f(e, j % w, Math.floor(j / w)), kind = i % 4, row = i < 4;
+  if (kind === 0) {
+    const [a, b, name] = COUNT[(l * 2 + i / 4) % COUNT.length], n = Math.round(W0 * H0 * (.28 + rnd(10) / 100)), cells = shuf([...Array(n).fill(a), ...Array(W0 * H0 - n).fill(b)]);
+    put(wrap(W0, H0, cells.map(at2(W0, (e, x, y) => cell(e, x, y, a === '🕐' ? 0 : l * 8 * (rnd(3) - 1)))).join('')), `{pic:focus2}كم ${name} في الصورة؟|${n}|${opt(n)}|=${n}`);
+  } else if (kind === 1) {
+    const HI = H0, WI = W0, [a, b] = PAIR[(l * 2 + (i - 1) / 4) % PAIR.length], p = rnd(W0 * H0), ans = row ? Math.floor(p / W0) + 1 : p % W0 + 1;
+    put(wrap(W0, H0, Array(W0 * H0).fill(a).map((e, j) => j === p ? b : e).map(at2(W0, (e, x, y) => cell(e, x, y))).join('')), `{pic:focus2}رمز واحد مختلف! في أي ${row ? 'صف من الأعلى' : 'عمود من اليسار'}؟|${ans}|${opt(ans, row ? HI : WI)}|=${ans}`);
+  } else if (kind === 2) {
+    const [w, h] = [[5, 3], [7, 3], [7, 5], [9, 5], [9, 7]][l], t = shuf([...TWIN]).slice(0, (w * h + 1) / 2), solo = t[0], cells = shuf([solo, ...t.slice(1), ...t.slice(1)]), p = cells.indexOf(solo), ans = row ? Math.floor(p / w) + 1 : p % w + 1, HI = Math.max(h, 4), WI = w;
+    put(wrap(w, h, cells.map(at2(w, (e, x, y) => cell(e, x, y))).join('')), `{pic:focus2}كل حيوان له توأم إلا واحداً! في أي ${row ? 'صف من الأعلى' : 'عمود من اليسار'}؟|${ans}|${opt(ans, row ? HI : WI)}|=${ans}`);
   } else {
-    const [a, b] = PAIR[(l * 4 + (i - 1) / 2) % PAIR.length], p = rnd(w * h), row = i % 4 === 1, ans = row ? Math.floor(p / w) + 1 : p % w + 1;
-    put(wrap(Array.from({ length: w * h }, (_, j) => cell(j === p ? b : a, j % w, Math.floor(j / w))).join('')), `{pic:focus}رمز واحد مختلف! في أي ${row ? 'صف من الأعلى' : 'عمود من اليسار'}؟|${ans}|${opt(ans, row ? h : w)}|=${ans}`);
+    const [a, b, c] = DIG[(l + (i - 3) / 4) % DIG.length], n = Math.round(W0 * H0 * (.2 + rnd(8) / 100)), cells = shuf([...Array(n).fill(a), ...Array.from({ length: W0 * H0 - n }, () => rnd(2) ? b : c)]);
+    put(svg(W0 * s + 4, H0 * s + 4, `<g font-family="Verdana,DejaVu Sans,sans-serif" font-weight="700" font-size="58" text-anchor="middle" fill="#123">${cells.map(at2(W0, (e, x, y) => `<text x="${x * s + 44}" y="${y * s + 63}">${e}</text>`)).join('')}</g>`, '#ffffff'), `{pic:focus2}كم مرة يظهر ${/\d/.test(a) ? 'الرقم' : 'الحرف'} ${a} في الصورة؟|${n}|${opt(n)}|=${n}`);
   }
 }
+/* خمن الفيلم */
+cat('خمن الفيلم', 'films', '!pic films اربط الرموز، ما اسم الفيلم؟');
+const R = `⚡🔨🦸‍♂️|ثور|Thor،ثور راغناروك،إله الرعد
+🧜‍♀️🌊🎶|حورية البحر الصغيرة|حورية البحر،The Little Mermaid،أرييل
+👻🚫🔫|صائدو الأشباح|Ghostbusters،طاردو الأشباح،غوست باسترز
+🧸🤠🚀|حكاية لعبة|Toy Story،توي ستوري،قصة لعبة
+🎈🏠👴|فوق|Up،أب،البيت الطائر بالبالونات
+🚗⚡🏁|سيارات|Cars،كارز،برق بنزين
+🤖🔁🚗|المتحولون|Transformers،ترانسفورمرز،ترانسفورمر
+👸🌹👹|الجميلة والوحش|Beauty and the Beast،بيل والوحش،الجميلة و الوحش الديزني
+🦈🏊‍♀️😱|الفك المفترس|Jaws،الفك،جوز
+🐜👨🔬|الرجل النملة|Ant-Man،انت مان،رجل النملة
+🐢🥷🍕|سلاحف النينجا|Ninja Turtles،نينجا تيرتلز،سلاحف النينجا المتحولة
+🏠👦🎄|وحدي في المنزل|Home Alone،هوم ألون،وحيد في المنزل
+😴👸💋|الجميلة النائمة|Sleeping Beauty،الأميرة النائمة،ماليفسنت
+👦🐉🎓|كيف تدرب تنينك|How to Train Your Dragon،ترويض التنين،كيف تروض تنينك
+👽🚲🌕|إي تي|E.T.،الفضائي إي تي،إي تي خارج الأرض
+🐧🎤💃|هابي فيت|Happy Feet،الأقدام السعيدة،البطريق الراقص
+🚗💨😡|السرعة والغضب|Fast & Furious،فاست آند فيوريوس،سريع وغاضب
+🐕💔🔫🤵|جون ويك|John Wick،جون وك،جون ويك القاتل المأجور
+🦍🌍👑|كوكب القرود|Planet of the Apes،كوكب القردة،قيامة كوكب القرود
+🤠🏺🐍|إنديانا جونز|Indiana Jones،إنديانا جونس،سارقو التابوت الضائع
+💊🕶️💻|ماتريكس|The Matrix،المصفوفة،الماتركس
+🧠😀😢😡|قلباً وقالباً|Inside Out،انسايد أوت،المشاعر
+🥊🥩🏃|روكي|Rocky،روكي بالبوا،روكي 1
+🧙💍🌋|سيد الخواتم|The Lord of the Rings،لورد أوف ذا رينغز،ملك الخواتم
+🌽🚀🕳️⏳|بين النجوم|Interstellar،إنترستيلر،انترستلر
+😴🌀🏙️|البداية|Inception،إنسبشن،انسبشن
+🍫🏭🎫|تشارلي ومصنع الشوكولاتة|Charlie and the Chocolate Factory،مصنع الشوكولاتة،ويلي وونكا
+🏝️🏐🧔|كاست أواي|Cast Away،المنبوذ،كاست اوي
+🪶🏃‍♂️🍫|فورست غامب|Forrest Gump،فوريست غامب،فورست جامب
+🔪🚿🏨|سايكو|Psycho،نفوس معقدة،سيكو
+👨‍🚀🔴🥔|المريخي|The Martian،ذا مارشن،رجل المريخ
+🎹🌃💃|لا لا لاند|La La Land،لا لا لند،أرض لا لا
+👨‍👩‍👧‍👦🪨🏠⬇️|باراسايت|Parasite،طفيلي،الطفيلي
+🥁🩸👨‍🏫|ويبلاش|Whiplash،وبلاش،جلد السوط
+🦢🖤🩰|البجعة السوداء|Black Swan،بلاك سوان،البجعه السوداء
+👴⏪👶|قضية بنجامين باتون الغريبة|Benjamin Button،بنجامين بوتون،بنجامين باتون
+🚕🌃🔫|سائق التاكسي|Taxi Driver،تاكسي درايفر،سواق التاكسي
+🏝️🧠🚢|شاتر آيلاند|Shutter Island،الجزيرة المغلقة،شتر ايلاند
+⛓️🔨🕳️🌧️|الخلاص من شاوشانك|The Shawshank Redemption،شاوشانك،إصلاحية شاوشانك
+🎩🐦⚡👯‍♂️|البرستيج|The Prestige،ذا برستيج،العظمة`;
+const seg = s => [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(s)].map(x => x.segment);
+for (const r of R.split('\n')) { const [e, ...x] = r.split('|'), E = seg(e), s = 220, w = E.length * s + (E.length - 1) * 70 + 80; put(svg(w, 300, E.map((y, i) => at(y, 40 + i * (s + 70), 40, s) + (i ? `<path d="M${40 + i * (s + 70) - 55} 150h40M${40 + i * (s + 70) - 35} 130v40" stroke="#d42b48" stroke-width="10" stroke-linecap="round"/>` : '')).join(''), '#d9f3f0'), `|${x[0]}|${x[1]}`); }
 fs.writeFileSync(__dirname + '/q13.txt', T.join('\n') + '\n'); console.log(T.length, 'سطر');
