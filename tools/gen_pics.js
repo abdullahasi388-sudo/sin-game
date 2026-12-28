@@ -11,27 +11,30 @@ let uid = 0;
 const emo = e => { const f = `${tw}/${code(e)}.svg`; if (!fs.existsSync(f)) throw Error('إيموجي ' + e + ' ' + code(e)); const k = 'z' + uid++; return fs.readFileSync(f, 'utf8').replace(/^<svg[^>]*>|<\/svg>$/g, '').replace(/id="([^"]+)"/g, `id="${k}$1"`).replace(/url\(#/g, `url(#${k}`).replace(/href="#/g, `href="#${k}`); };
 const at = (e, x, y, s) => `<g transform="translate(${x} ${y}) scale(${s / 36})">${emo(e)}</g>`;
 const svg = (w, h, b, bg = '') => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${bg ? `<rect width="${w}" height="${h}" fill="${bg}"/>` : ''}${b}</svg>`;
+const list0 = s => s.trim().split(/\s+/);
 const T = []; let dir, k;
 const cat = (n, d, head) => { T.push('@' + n, ...(head ? [head] : [])); dir = d; k = 0; if (d) fs.mkdirSync(out('pics/' + d), { recursive: true }); };
-const put = (s, line) => { if (k && k % 8 === 0) T.push('#'); k++; if (s) fs.writeFileSync(out(`pics/${dir}/${String(k).padStart(2, '0')}.svg`), s); T.push(line); };
+// رقم الملف ثابت لكل دولة لأنه مفتاح السؤال. الدول الجديدة تنضاف بآخر السطر حتى ما تتغير أرقام القديمة
+const NO = { flags: list0(`iq sa tr us jp br ca gb fr de it es ps eg kr cn ki sc ma mz bt md gr ch se no pt ar in au mx za jo kw hr is np lk al kg ge et ee kh vu nr gy am`), maps: list0(`it eg sa us au br in iq tr fr es ca cn ru jp ir dz ly gb de ar mx se gr ye om sd pk ma ua za pl mg mz kz co et mm uz py bf cf gy la tj lv mw sk`), pass: list0(`eg sa us gb fr tr jp de it es br cn ru ca in jo kr gr ch pt nl se ar ma th pl fi ir ua dk hr vn hu is ge am et kh al lk ee lv lt si`) };
+const put = (s, line, id) => { if (k && k % 8 === 0) T.push('#'); k++; const no = typeof id === 'number' ? id : id ? NO[dir].indexOf(id) + 1 : k; if (id) { if (!no) throw Error('رقم ' + id); line = `{n:${no}}` + line; } if (s) fs.writeFileSync(out(`pics/${dir}/${String(no).padStart(2, '0')}.svg`), s); T.push(line); };
 const list = s => s.trim().split(/\s+/);
 
 /* أعلام */
 cat('أعلام', 'flags', '!pic flags علم أي دولة هذا؟');
-for (const c of list(`iq sa tr us jp br ca gb  fr de it es ps eg kr cn  ki sc ma mz bt md gr ch  se no pt ar in au mx za  jo kw hr is np lk al kg`)) {
+for (const c of list(`iq sa tr us jp br ca gb  fr de it es ps eg kr cn  se no pt hr is ar au za  al lk np ge et ee kh bt  ki sc mz kg vu nr gy am`)) {
   const e = String.fromCodePoint(...[...c].map(x => 0x1F1E6 + x.charCodeAt(0) - 97));
-  put(svg(720, 520, at(e, 0, -100, 720)), `|${C[c].a}|${C[c].al}`);
+  put(svg(720, 520, at(e, 0, -100, 720)), `|${C[c].a}|${C[c].al}`, c);
 }
 /* خرائط */
 const F = topo.feature(W, W.objects.countries).features;
 cat('خرائط', 'maps', '!pic maps ما الدولة الملوّنة بالأحمر؟');
-for (const c of list(`it eg sa us au br in iq  tr fr es ca cn ru jp ir  dz ly gb de ar mx se gr  ye om sd pk ma ua za pl  mg mz kz co et mm uz py`)) {
+for (const c of list(`it eg sa us au br in iq  tr fr es ca cn ru jp ir  dz ly om pk ma ua za mg  pl kz co et mz mm uz py  bf cf gy la tj lv mw sk`)) {
   const f = F.find(x => x.id === C[c].n); if (!f) throw Error('خريطة ' + c);
   let main = f; if (f.geometry.type === 'MultiPolygon') { const ps = f.geometry.coordinates.map(p => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: p } })); main = ps.sort((a, b) => g.geoArea(b) - g.geoArea(a))[0]; if (['jp', 'gb', 'gr'].includes(c)) main = f; }
   const ce = g.geoCentroid(main), wide = ['ru', 'ca', 'us', 'cn'].includes(c) ? 60 : 150;
   const pr = g.geoAzimuthalEqualArea().rotate([-ce[0], -ce[1]]).fitExtent([[wide * 1.35, wide], [720 - wide * 1.35, 520 - wide]], main).clipExtent([[-5, -5], [725, 525]]).precision(.5), P = g.geoPath(pr).digits(0);
   const near = F.map(x => { const d = P(x); return d ? `<path d="${d}" fill="${x === f ? '#d42b48' : '#f4ead2'}"/>` : ''; }).join('');
-  put(svg(720, 520, `<g stroke="#8a7f68" stroke-width="1.2" stroke-linejoin="round">${near}</g>`, '#a9dbe3'), `|${C[c].a}|${C[c].al}`);
+  put(svg(720, 520, `<g stroke="#8a7f68" stroke-width="1.2" stroke-linejoin="round">${near}</g>`, '#a9dbe3'), `|${C[c].a}|${C[c].al}`, c);
 }
 /* جوازات: غلاف مرسوم بلون الجواز وكتابته */
 cat('جوازات', 'pass', '!pic pass جواز سفر أي دولة هذا؟');
@@ -43,7 +46,7 @@ fr|#6b1a2a|UNION EUROPÉENNE;RÉPUBLIQUE ...;PASSEPORT
 tr|#7b1f2b|... CUMHURİYETİ;PASAPORT
 jp|#8b1c2c|日本国;旅券
 de|#6b1a2a|EUROPÄISCHE UNION;BUNDESREPUBLIK ...;REISEPASS
-#it|#6b1a2a|UNIONE EUROPEA;REPUBBLICA ...;PASSAPORTO
+it|#6b1a2a|UNIONE EUROPEA;REPUBBLICA ...;PASSAPORTO
 es|#6b1a2a|UNIÓN EUROPEA;REINO DE ...;PASAPORTE
 br|#1c2f5e|REPÚBLICA FEDERATIVA;DO ...;PASSAPORTE
 cn|#7a1722|中华人民共和国;护照
@@ -51,7 +54,7 @@ ru|#7a1f2a|РОССИЙСКАЯ ФЕДЕРАЦИЯ;ПАСПОРТ
 ca|#16243f|PASSPORT;PASSEPORT
 in|#16243f|भारत गणराज्य;पासपोर्ट;REPUBLIC OF ...
 jo|#13294b|المملكة ... الهاشمية;جواز سفر
-#kr|#1c2f4e|대한민국;여권
+kr|#1c2f4e|대한민국;여권
 gr|#6b1a2a|ΕΥΡΩΠΑΪΚΗ ΕΝΩΣΗ;ΕΛΛΗΝΙΚΗ ΔΗΜΟΚΡΑΤΙΑ;ΔΙΑΒΑΤΗΡΙΟ
 ch|#c8202f|Schweizer Pass;Passeport suisse;Passaporto svizzero
 pt|#6b1a2a|UNIÃO EUROPEIA;PASSAPORTE
@@ -59,71 +62,71 @@ nl|#6b1a2a|EUROPESE UNIE;KONINKRIJK DER ...;PASPOORT
 se|#6b1a2a|EUROPEISKA UNIONEN;PASS
 ar|#1b2a4e|REPÚBLICA ...;MERCOSUR;PASAPORTE
 ma|#17402a|المملكة ...;ⵜⴰⴳⵍⴷⵉⵜ;جواز سفر
-#th|#6e1b2b|ประเทศไทย;หนังสือเดินทาง
+th|#6e1b2b|ประเทศไทย;หนังสือเดินทาง
 pl|#6b1a2a|UNIA EUROPEJSKA;RZECZPOSPOLITA ...;PASZPORT
 fi|#6b1a2a|EUROOPAN UNIONI;PASSI • PASS
-ir|#6b1a2a|جمهوری اسلامی ...;گذرنامه
-ua|#1b2f5e|УКРАЇНА;ПАСПОРТ
 dk|#6b1a2a|DEN EUROPÆISKE UNION;PAS
 hr|#1b2a4e|EUROPSKA UNIJA;REPUBLIKA ...;PUTOVNICA
 vn|#17402a|CỘNG HÒA XÃ HỘI CHỦ NGHĨA;HỘ CHIẾU
-#hu|#6b1a2a|EURÓPAI UNIÓ;ÚTLEVÉL
+hu|#6b1a2a|EURÓPAI UNIÓ;ÚTLEVÉL
 is|#1b2f5e|ÍSLAND;VEGABRÉF
 ge|#6b1a2a|საქართველო;პასპორტი
 am|#1b2a4e|ՀԱՅԱՍՏԱՆ;ԱՆՁՆԱԳԻՐ
 et|#5a2130|ኢትዮጵያ;ፓስፖርት
 kh|#6b1a2a|ព្រះរាជាណាចក្រ;លិខិតឆ្លងដែន
-al|#6b1a2a|REPUBLIKA E ...;PASAPORTË
-lk|#5b1a2a|ශ්‍රී ලංකා;இலங்கை`;
+ee|#6b1a2a|EUROOPA LIIT;... VABARIIK;PASS
+lv|#6b1a2a|EIROPAS SAVIENĪBA;... REPUBLIKA;PASE
+lt|#6b1a2a|EUROPOS SĄJUNGA;... RESPUBLIKA;PASAS
+si|#6b1a2a|EVROPSKA UNIJA;REPUBLIKA ...;POTNI LIST`;
 for (const r of PS.replace(/#(?=[a-z]{2}\|)/g, '').split('\n')) {
   const [c, col, t] = r.split('|'), L = t.split(';');
-  put(svg(520, 720, `<rect x="30" y="20" width="460" height="680" rx="26" fill="${col}"/><rect x="30" y="20" width="26" height="680" fill="#000" opacity=".22"/><g fill="none" stroke="#d9b95b" stroke-width="7"><circle cx="265" cy="360" r="92"/><path d="M173 360h184M265 268v184M195 305q70 34 140 0M195 415q70-34 140 0"/><ellipse cx="265" cy="360" rx="42" ry="92"/><rect x="225" y="622" width="80" height="44" rx="6"/><circle cx="265" cy="644" r="12"/></g><g fill="#e6cc7a" font-family="Tahoma,Arial,sans-serif" font-weight="700" text-anchor="middle">${L.map((x, i) => `<text x="268" y="${i === L.length - 1 ? 560 : 120 + i * 60}" ${/[؀-ۿ]/.test(x) ? 'direction="rtl" ' : ''}font-size="${x.length > 20 ? 25 : x.length > 13 ? 32 : 42}">${x}</text>`).join('')}</g>`), `|${C[c].a}|${C[c].al}`);
+  put(svg(520, 720, `<rect x="30" y="20" width="460" height="680" rx="26" fill="${col}"/><rect x="30" y="20" width="26" height="680" fill="#000" opacity=".22"/><g fill="none" stroke="#d9b95b" stroke-width="7"><circle cx="265" cy="360" r="92"/><path d="M173 360h184M265 268v184M195 305q70 34 140 0M195 415q70-34 140 0"/><ellipse cx="265" cy="360" rx="42" ry="92"/><rect x="225" y="622" width="80" height="44" rx="6"/><circle cx="265" cy="644" r="12"/></g><g fill="#e6cc7a" font-family="Tahoma,Arial,sans-serif" font-weight="700" text-anchor="middle">${L.map((x, i) => `<text x="268" y="${i === L.length - 1 ? 560 : 120 + i * 60}" ${/[؀-ۿ]/.test(x) ? 'direction="rtl" ' : ''}font-size="${x.length > 20 ? 25 : x.length > 13 ? 32 : 42}">${x}</text>`).join('')}</g>`), `|${C[c].a}|${C[c].al}`, c);
 }
 /* خمن الصورة */
 /* لون الصورة */
-cat('لون الصورة', 'gray');
-const Q = `🍌|ما لون الموز الناضج؟|أصفر
-🍓|ما لون الفراولة الناضجة؟|أحمر
-🥕|ما لون الجزر المعروف؟|برتقالي
-🐸|ما لون الضفدع في الرسوم عادةً؟|أخضر
-🍆|ما لون قشرة الباذنجان؟|بنفسجي
-🐘|ما لون الفيل الحقيقي؟|رمادي
-🚒|ما لون سيارة الإطفاء المعتاد؟|أحمر
-🐧|ما لون بطن البطريق؟|أبيض
-🧽|ما لون الشخصية الكرتونية سبونج بوب؟|أصفر
-⭐|ما لون «باتريك» نجم البحر صديق سبونج بوب؟|وردي
-🍄|ما لون ملابس ماريو العليا، القميص والقبعة؟|أحمر
-👨|ما لون ملابس لويجي شقيق ماريو؟|أخضر
-🥝|ما لون لب الكيوي الشائع؟|أخضر
-🦩|ما لون طائر الفلامنغو؟|وردي
-🚕|ما لون تاكسي نيويورك الشهير؟|أصفر
-🐼|ما لون أذني الباندا؟|أسود
-👕|ما لون قميص منتخب هولندا الأساسي؟|برتقالي
-👕|ما لون قميص منتخب إيطاليا الأساسي؟|أزرق
-👕|ما لون قميص نادي ليفربول الأساسي؟|أحمر
-👕|ما لون قميص بوروسيا دورتموند الأساسي مع الأسود؟|أصفر
-🦔|ما لون القنفذ «سونيك» في لعبة سيغا؟|أزرق
-🐱|ما لون القط الكرتوني غارفيلد؟|برتقالي
-🐻|ما لون قميص الدب «ويني ذا بو»؟|أحمر
-👾|ما لون «باك مان» في اللعبة الشهيرة؟|أصفر
-👕|ما لون قميص المتصدر في سباق فرنسا للدراجات؟|أصفر
-🥋|ما لون أعلى حزام معتاد في الكاراتيه؟|أسود
-👕|ما لون قميص نادي فيورنتينا الإيطالي؟|بنفسجي
-🎱|ما لون الكرة التي تُضرب بالعصا في البلياردو؟|أبيض
-🎱|ما لون الكرة رقم 8 في البلياردو؟|أسود
-👑|ما لون عمامة «علاء الدين» في فيلم ديزني عندما يصبح الأمير علي؟|أبيض
-📕|ما لون الدليل السياحي «ميشلان» الشهير؟|أحمر
-🚪|ما لون باب 10 داوننغ ستريت مقر رئيس وزراء بريطانيا؟|أسود
-🩸|ما لون دم الأخطبوط؟|أزرق
-🐻‍❄️|ما لون جلد الدب القطبي تحت الفرو؟|أسود
-🌅|ما لون غروب الشمس على المريخ؟|أزرق
-🥚|ما لون بيض طائر الإيمو؟|أخضر
-🦛|ما لون إفراز فرس النهر المسمى «العرق الدموي»؟|أحمر
-👕|ما لون قميص أفضل متسلق جبال في سباق فرنسا، مع نقاط حمراء؟|أبيض
-✈️|ما اللون الحقيقي لـ«الصندوق الأسود»؟|برتقالي
-🦒|ما لون لسان الزرافة الغالب؟|أسود`;
+cat('لون الصورة', 'gray', '!pic gray ما اللون؟'); // أول رقم بالسطر رقم الملف
+const Q = `1|🍌|ما لون الموز الناضج؟|أصفر
+2|🍓|ما لون الفراولة الناضجة؟|أحمر
+3|🥕|ما لون الجزر المعروف؟|برتقالي
+4|🐸|ما لون الضفدع في الرسوم عادةً؟|أخضر
+5|🍆|ما لون قشرة الباذنجان؟|بنفسجي
+6|🐘|ما لون الفيل الحقيقي؟|رمادي
+7|🚒|ما لون سيارة الإطفاء المعتاد؟|أحمر
+8|🐧|ما لون بطن البطريق؟|أبيض
+9|🧽|ما لون الشخصية الكرتونية سبونج بوب؟|أصفر
+10|⭐|ما لون «باتريك» نجم البحر صديق سبونج بوب؟|وردي
+11|🍄|ما لون ملابس ماريو العليا، القميص والقبعة؟|أحمر
+12|👨|ما لون ملابس لويجي شقيق ماريو؟|أخضر
+13|🥝|ما لون لب الكيوي الشائع؟|أخضر
+14|🦩|ما لون طائر الفلامنغو؟|وردي
+15|🚕|ما لون تاكسي نيويورك الشهير؟|أصفر
+16|🐼|ما لون أذني الباندا؟|أسود
+17|👕|ما لون قميص منتخب هولندا الأساسي؟|برتقالي
+18|👕|ما لون قميص منتخب إيطاليا الأساسي؟|أزرق
+20|👕|ما لون قميص بوروسيا دورتموند الأساسي مع الأسود؟|أصفر
+39|✈️|ما اللون الحقيقي لـ«الصندوق الأسود»؟|برتقالي
+22|🐱|ما لون القط الكرتوني غارفيلد؟|برتقالي
+25|👕|ما لون قميص المتصدر في سباق فرنسا للدراجات؟|أصفر
+29|🎱|ما لون الكرة رقم 8 في البلياردو؟|أسود
+32|🚪|ما لون باب 10 داوننغ ستريت مقر رئيس وزراء بريطانيا؟|أسود
+33|🩸|ما لون دم الأخطبوط؟|أزرق
+34|🐻‍❄️|ما لون جلد الدب القطبي تحت الفرو؟|أسود
+35|🌅|ما لون غروب الشمس على المريخ؟|أزرق
+40|🦒|ما لون لسان الزرافة الغالب؟|أسود
+27|👕|ما لون قميص نادي فيورنتينا الإيطالي؟|بنفسجي
+31|📕|ما لون الدليل السياحي «ميشلان» الشهير؟|أحمر
+41|🎱|ما لون الكرة رقم 1 في البلياردو؟|أصفر
+42|🔥|ما لون لهب النار إذا احترق فيها النحاس؟|أخضر
+36|🥚|ما لون بيض طائر الإيمو؟|أخضر
+37|🦛|ما لون إفراز فرس النهر المسمى «العرق الدموي»؟|أحمر
+38|👕|ما لون قميص أفضل متسلق جبال في سباق فرنسا، مع نقاط حمراء؟|أبيض
+43|🔥|ما لون اللهب الذي يعطيه عنصر البوتاسيوم؟|بنفسجي
+44|🎱|ما لون الكرة رقم 4 في البلياردو؟|بنفسجي
+45|🚴|ما لون قميص أفضل متسابق شاب في سباق فرنسا للدراجات؟|أبيض
+46|🚴|ما لون قميص متصدر سباق إيطاليا للدراجات «الجيرو»؟|وردي
+47|🎱|ما لون الكرة التي تساوي خمس نقاط في السنوكر؟|أزرق`;
 const CO = { 'أصفر': 'صفراء،Yellow،لون أصفر', 'أحمر': 'حمراء،Red،لون أحمر', 'برتقالي': 'برتقالية،Orange،لون برتقالي', 'أخضر': 'خضراء،Green،لون أخضر', 'بنفسجي': 'أرجواني،Purple،لون بنفسجي', 'رمادي': 'رصاصي،Gray،لون رمادي', 'أبيض': 'بيضاء،White،لون أبيض', 'أسود': 'سوداء،Black،لون أسود', 'وردي': 'زهري،Pink،لون وردي', 'أزرق': 'زرقاء،Blue،لون أزرق' };
-for (const r of Q.split('\n')) { const [e, q, a] = r.split('|'); put(svg(420, 420, `<filter id="g"><feColorMatrix type="saturate" values="0"/></filter><g filter="url(#g)">${at(e, 40, 40, 340)}</g>`, '#e9e9e9'), `{pic:gray}${q}|${a}|${CO[a]}`); }
+for (const r of Q.split('\n')) { const [no, e, q, a] = r.split('|'); put(svg(420, 420, `<filter id="g"><feColorMatrix type="saturate" values="0"/></filter><g filter="url(#g)">${at(e, 40, 40, 340)}</g>`, '#e9e9e9'), `${q}|${a}|${CO[a]}`, +no); }
 /* ركز شوي: عدّ رمز بين أشباهه، رمز واحد مختلف، رمز بلا توأم، ورقم بين أرقام تشبهه */
 cat('ركز شوي', 'focus2');
 seed = 2027;
