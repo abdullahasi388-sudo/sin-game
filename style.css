@@ -74,6 +74,8 @@ footer a,.co a{color:inherit;display:inline-block;padding:4px}
 .card .txt{font:600 clamp(24px,4.2vw,46px)/1.6 Readex;margin:0;text-wrap:balance;overflow-wrap:anywhere}
 .card .ans{font:400 clamp(40px,7vw,82px)/1.25 Lalezar;color:var(--red);margin:0}
 .card .sm{font-size:18px;margin:0}
+.card .eye{width:min(100%,680px);aspect-ratio:5/2;object-fit:cover;border-radius:16px;box-shadow:0 0 0 6px var(--tile)}
+.card .credit{font-size:13px;margin:0;opacity:.75;overflow-wrap:anywhere}
 .alt b{display:block;font-size:16px;margin-bottom:10px}
 .alt div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .alt span{background:var(--pale);border-radius:12px;padding:8px 18px;font-size:clamp(17px,2.2vw,24px);font-weight:600;overflow-wrap:anywhere;unicode-bidi:isolate}

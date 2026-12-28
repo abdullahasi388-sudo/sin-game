@@ -9,15 +9,18 @@ const USED = 'sinGameUsed_v3', GAME = 'sinGameState_v3';
 const NC = 8; // عدد الفئات بكل لعبة
 const LEVELS = [100, 200, 300, 400, 500];
 const TOTAL = DB.reduce((n, c) => n + LEVELS.reduce((m, l) => m + c.q[l].length, 0), 0);
-const GROUPS = [['إسلاميات', 0, 13], ['كرة ورياضة', 13, 18], ['جغرافيا وتاريخ', 18, 25], ['ثقافة وعلوم', 25, 33], ['ترفيه ومنوعات', 33, 40]];
+const GROUPS = [['إسلاميات', [0, 13]], ['كرة ورياضة', [13, 18]], ['جغرافيا وتاريخ', [18, 24]], ['ثقافة وعلوم', [24, 32]], ['دراسة ومهن', [39, 43]], ['ترفيه ومنوعات', [32, 39], [43, 45]]];
 
 /* ===== نظام عدم التكرار =====
    السؤال يُسحب لحظة فتح الخانة ويُسجل مستخدماً قبل أن يظهر، فلا يرجع أبداً
    حتى لو أُعيد تحميل الصفحة. لا توجد إعادة تعبئة تلقائية. */
 const used = () => new Set(store.get(USED, []));
+// أسئلة الصور نصها واحد، فمفتاحها الصورة. و was صياغة السؤال القديمة حتى ما يرجع بعد تعديل صياغته
+const keyOf = x => x.img || x.q;
+const isSeen = (u, x) => u.has(keyOf(x)) || (x.was && u.has(x.was));
 const unused = (cat, level) => {
   const u = used(), c = DB.find(x => x.cat === cat);
-  return (level ? [level] : LEVELS).flatMap(l => c.q[l]).filter(x => !u.has(x.q));
+  return (level ? [level] : LEVELS).flatMap(l => c.q[l]).filter(x => !isSeen(u, x));
 };
 function draw(cat, level) {
   // نفس المستوى أولاً، وإذا خلص فأقرب مستوى له من نفس الفئة
@@ -26,7 +29,7 @@ function draw(cat, level) {
     const pool = unused(cat, l);
     if (pool.length) {
       const x = pool[Math.floor(Math.random() * pool.length)];
-      store.set(USED, [...used(), x.q]);
+      store.set(USED, [...used(), keyOf(x)]);
       return x;
     }
   }
@@ -48,7 +51,17 @@ function firstLetter(ans, options = []) {
 /* ===== الحالة ===== */
 const fresh = () => ({ phase: 'setup', count: 2, names: ['الفريق الأول', 'الفريق الثاني', 'الفريق الثالث', 'الفريق الرابع'], cats: [], teams: [], turn: 0, done: {}, open: null });
 let S = Object.assign(fresh(), store.get(GAME, {}));
-S.cats = S.cats.filter(c => DB.some(d => d.cat === c));
+// لعبة محفوظة بيها فئة انحذفت أو تغير اسمها: نرتب الخانات من جديد
+{
+  const RENAMED = { 'كرتون وأنمي': 'أنمي' }, has = c => DB.some(d => d.cat === c);
+  const old = S.cats.map(c => RENAMED[c] || c), idx = {}; let n = 0;
+  old.forEach((c, i) => { if (has(c)) idx[i] = n++; });
+  const move = k => { const [i, l] = k.split('-'); return i in idx ? idx[i] + '-' + l : null; };
+  S.done = Object.fromEntries(Object.keys(S.done).map(move).filter(Boolean).map(k => [k, true]));
+  if (S.open) { S.open.cat = RENAMED[S.open.cat] || S.open.cat; if (has(S.open.cat)) S.open.key = move(S.open.key); else S.open = null; }
+  S.cats = old.filter(has);
+  if (S.phase === 'playing' && !S.open && Object.keys(S.done).length >= S.cats.length * LEVELS.length) S.phase = 'ended';
+}
 const save = () => store.set(GAME, S);
 const app = document.getElementById('app');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -62,14 +75,14 @@ const CO = 'برمجة وتطوير عبدالله العاصي <a href="tel:053
 
 /* ===== الشاشات ===== */
 function setupView() {
-  const seen = used(), u = DB.reduce((n, c) => n + LEVELS.reduce((m, l) => m + c.q[l].filter(x => seen.has(x.q)).length, 0), 0), ready = S.cats.length === NC;
+  const seen = used(), u = DB.reduce((n, c) => n + LEVELS.reduce((m, l) => m + c.q[l].filter(x => isSeen(seen, x)).length, 0), 0), ready = S.cats.length === NC;
   return `<header class="hero"><div><h1>سين جيم</h1><p>${DB.length} فئة و${TOTAL} سؤال. كل سؤال يطلع مرة وحدة وما يرجع.</p></div>${ART}</header>
 <section class="setup"><div class="wrap"><h2>الفرق</h2><div class="teams"><div class="seg" role="group" aria-label="عدد الفرق">${[2, 3, 4].map(n => `<button id="n${n}" data-a="count" data-v="${n}" aria-pressed="${S.count === n}">${n}</button>`).join('')}</div>
 ${S.names.slice(0, S.count).map((n, i) => `<label>اسم الفريق ${i + 1}<input id="name${i}" data-name="${i}" maxlength="24" value="${esc(n)}"></label>`).join('')}</div>
 <div class="row"><h2>اختاروا ${NC} فئات</h2><div><button id="rnd" data-a="random">اختيار عشوائي</button> <button id="clr" data-a="clear" ${S.cats.length ? '' : 'disabled'}>مسح</button></div></div>
-${GROUPS.map(([g, a, b]) => `<h3>${g}</h3><div class="cats">${DB.slice(a, b).map((c, i) => {
+${GROUPS.map(([g, ...rs]) => `<h3>${g}</h3><div class="cats">${rs.flatMap(([a, b]) => DB.slice(a, b).map((c, i) => [c, a + i])).map(([c, i]) => {
     const on = S.cats.includes(c.cat), left = unused(c.cat).length;
-    return `<button class="cat" id="c${a + i}" data-a="cat" data-v="${a + i}" aria-pressed="${on}" ${left < 5 || (ready && !on) ? 'disabled' : ''}>${c.cat}<small>${left < 5 ? 'خلصت أسئلتها' : 'باقي ' + left + ' سؤال'}</small></button>`;
+    return `<button class="cat" id="c${i}" data-a="cat" data-v="${i}" aria-pressed="${on}" ${left < 5 || (ready && !on) ? 'disabled' : ''}>${c.cat}<small>${left < 5 ? 'خلصت أسئلتها' : 'باقي ' + left + ' سؤال'}</small></button>`;
   }).join('')}</div>`).join('')}
 <p class="left">انسحب ${u} سؤال من أصل ${TOTAL}، وما راح يرجعون.</p><p class="co">${CO}</p></div></section>
 <div class="go"><div><span>${S.cats.length} من ${NC} فئات</span><button id="start" class="red" data-a="start" ${ready ? '' : 'disabled'}>ابدأ اللعبة</button></div></div>`;
@@ -85,7 +98,7 @@ const canSwap = () => { if (S.teams[S.turn].life.swap) return false; const ci = 
 function questionView() {
   const o = S.open, t = S.teams[S.turn], h = firstLetter(o.a, o.options), life = (k, txt) => `<button id="L${k}" data-a="life" data-v="${k}" ${t.life[k] || o.show ? 'disabled' : ''}>${txt}</button>`;
   return `<section class="q"><header class="qh"><div><h2>${o.cat}، ${o.level} نقطة</h2><p>الدور على ${esc(nameOf(t, S.turn))}</p></div><button id="time" data-a="pause" aria-label="المؤقت، اضغط للإيقاف أو التشغيل"></button></header>
-<div class="card">${o.show ? `<p class="sm">${o.q}</p><p class="ans">${o.a}</p>${o.alt?.length ? `<div class="alt"><b>تنقبل أيضاً</b><div>${o.alt.map(x => `<span>${x}</span>`).join('')}</div></div>` : ''}` : `<p class="txt">${o.q}</p>${o.hint ? `<div class="hint">${h.label}<b>${h.ch}</b></div>` : ''}${o.opts ? `<div class="opts">${o.opts.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`}
+<div class="card">${o.img ? `<img class="eye" src="${o.img}" alt="صورة عين شخص مشهور">` : ''}${o.show ? `<p class="sm">${o.q}</p><p class="ans">${o.a}</p>${o.alt?.length ? `<div class="alt"><b>تنقبل أيضاً</b><div>${o.alt.map(x => `<span>${x}</span>`).join('')}</div></div>` : ''}${o.credit ? `<p class="credit">الصورة: ${esc(o.credit)}، مقصوصة من ويكيميديا كومنز</p>` : ''}` : `<p class="txt">${o.q}</p>${o.hint ? `<div class="hint">${h.label}<b>${h.ch}</b></div>` : ''}${o.opts ? `<div class="opts">${o.opts.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`}
 ${o.call > 0 && !o.show ? `<div class="call"><h2>اتصال بصديق</h2><span class="big" id="callT">${o.call}</span><button id="endcall" data-a="endcall">إنهاء المكالمة</button></div>` : ''}</div>
 <div><div class="tools">${life('call', 'اتصال بصديق')}${life('opts', 'خيارات')}${life('hint', 'أول حرف')}<button id="swap" data-a="swap" ${o.show || !canSwap() ? 'disabled' : ''}>بدّل السؤال</button><button id="show" data-a="show">${o.show ? 'رجوع للسؤال' : 'كشف الجواب'}</button></div>
 <div class="who"><h3>منو جاوب صح؟</h3><div>${S.teams.map((x, i) => `<button id="w${i}" data-a="win" data-v="${i}" aria-pressed="${o.win === i}">${esc(nameOf(x, i))}</button>`).join('')}<button id="w-1" data-a="win" data-v="-1" aria-pressed="${o.win === -1}">محد جاوب</button><button id="next" class="red" data-a="next" ${o.win === null ? 'disabled' : ''}>التالي</button></div></div></div></section>`;
@@ -138,7 +151,7 @@ function ask(text, yes) {
   document.getElementById('askNo').onclick = () => d.close();
   d.showModal();
 }
-const newOpen = (cat, level, key, x) => ({ cat, level, key, q: x.q, a: x.a, options: x.options, alt: x.alt || [], time: 60, show: false, win: null, opts: null, hint: false, call: 0, paused: false });
+const newOpen = (cat, level, key, x) => ({ cat, level, key, q: x.q, a: x.a, options: x.options, alt: x.alt || [], img: x.img, credit: x.credit, time: 60, show: false, win: null, opts: null, hint: false, call: 0, paused: false });
 const A = {
   count(v) { S.count = +v; },
   cat(v) { const c = DB[v].cat; S.cats = S.cats.includes(c) ? S.cats.filter(x => x !== c) : S.cats.length < NC ? [...S.cats, c] : S.cats; },
