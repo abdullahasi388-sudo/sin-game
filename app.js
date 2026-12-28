@@ -6,6 +6,7 @@ const store = {
   set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
 const USED = 'sinGameUsed_v3', GAME = 'sinGameState_v3';
+const NC = 8; // عدد الفئات بكل لعبة
 const LEVELS = [100, 200, 300, 400, 500];
 const TOTAL = DB.reduce((n, c) => n + LEVELS.reduce((m, l) => m + c.q[l].length, 0), 0);
 const GROUPS = [['إسلاميات', 0, 13], ['كرة ورياضة', 13, 18], ['جغرافيا وتاريخ', 18, 25], ['ثقافة وعلوم', 25, 33], ['ترفيه ومنوعات', 33, 40]];
@@ -61,22 +62,22 @@ const CO = 'برمجة وتطوير عبدالله العاصي <a href="tel:053
 
 /* ===== الشاشات ===== */
 function setupView() {
-  const seen = used(), u = DB.reduce((n, c) => n + LEVELS.reduce((m, l) => m + c.q[l].filter(x => seen.has(x.q)).length, 0), 0), ready = S.cats.length === 6;
+  const seen = used(), u = DB.reduce((n, c) => n + LEVELS.reduce((m, l) => m + c.q[l].filter(x => seen.has(x.q)).length, 0), 0), ready = S.cats.length === NC;
   return `<header class="hero"><div><h1>سين جيم</h1><p>${DB.length} فئة و${TOTAL} سؤال. كل سؤال يطلع مرة وحدة وما يرجع.</p></div>${ART}</header>
 <section class="setup"><div class="wrap"><h2>الفرق</h2><div class="teams"><div class="seg" role="group" aria-label="عدد الفرق">${[2, 3, 4].map(n => `<button id="n${n}" data-a="count" data-v="${n}" aria-pressed="${S.count === n}">${n}</button>`).join('')}</div>
 ${S.names.slice(0, S.count).map((n, i) => `<label>اسم الفريق ${i + 1}<input id="name${i}" data-name="${i}" maxlength="24" value="${esc(n)}"></label>`).join('')}</div>
-<div class="row"><h2>اختاروا 6 فئات</h2><div><button id="rnd" data-a="random">اختيار عشوائي</button> <button id="clr" data-a="clear" ${S.cats.length ? '' : 'disabled'}>مسح</button></div></div>
+<div class="row"><h2>اختاروا ${NC} فئات</h2><div><button id="rnd" data-a="random">اختيار عشوائي</button> <button id="clr" data-a="clear" ${S.cats.length ? '' : 'disabled'}>مسح</button></div></div>
 ${GROUPS.map(([g, a, b]) => `<h3>${g}</h3><div class="cats">${DB.slice(a, b).map((c, i) => {
     const on = S.cats.includes(c.cat), left = unused(c.cat).length;
     return `<button class="cat" id="c${a + i}" data-a="cat" data-v="${a + i}" aria-pressed="${on}" ${left < 5 || (ready && !on) ? 'disabled' : ''}>${c.cat}<small>${left < 5 ? 'خلصت أسئلتها' : 'باقي ' + left + ' سؤال'}</small></button>`;
   }).join('')}</div>`).join('')}
 <p class="left">انسحب ${u} سؤال من أصل ${TOTAL}، وما راح يرجعون.</p><p class="co">${CO}</p></div></section>
-<div class="go"><div><span>${S.cats.length} من 6 فئات</span><button id="start" class="red" data-a="start" ${ready ? '' : 'disabled'}>ابدأ اللعبة</button></div></div>`;
+<div class="go"><div><span>${S.cats.length} من ${NC} فئات</span><button id="start" class="red" data-a="start" ${ready ? '' : 'disabled'}>ابدأ اللعبة</button></div></div>`;
 }
 function boardView() {
   return `<header class="top"><h1>سين جيم</h1><button id="quit" data-a="quit">إنهاء اللعبة</button></header>
 <section class="score">${S.teams.map((t, i) => `<div class="team ${i === S.turn ? 'on' : ''}"><small>${i === S.turn ? 'الدور عليهم' : ''}</small><input id="t${i}" data-team="${i}" maxlength="24" aria-label="اسم الفريق ${i + 1}" value="${esc(t.name)}"><div><button id="m${i}" data-a="adj" data-v="${i},-100" aria-label="نقّص 100 من ${esc(nameOf(t, i))}">−</button><span class="big">${t.score}</span><button id="p${i}" data-a="adj" data-v="${i},100" aria-label="زوّد 100 إلى ${esc(nameOf(t, i))}">+</button></div></div>`).join('')}</section>
-<section class="board">${S.cats.map((c, ci) => `<div class="col"><h2>${c}</h2>${LEVELS.map(l => { const k = ci + '-' + l, d = S.done[k]; return `<button class="cell" id="k${k}" data-a="open" data-v="${k}" ${d ? 'disabled' : ''} aria-label="${c} ${l} نقطة${d ? '، انتهى' : ''}">${d ? '' : l}</button>`; }).join('')}</div>`).join('')}</section><footer>${CO}</footer>`;
+<section class="board" style="--n:${S.cats.length}">${S.cats.map((c, ci) => `<div class="col"><h2>${c}</h2>${LEVELS.map(l => { const k = ci + '-' + l, d = S.done[k]; return `<button class="cell" id="k${k}" data-a="open" data-v="${k}" ${d ? 'disabled' : ''} aria-label="${c} ${l} نقطة${d ? '، انتهى' : ''}">${d ? '' : l}</button>`; }).join('')}</div>`).join('')}</section><footer>${CO}</footer>`;
 }
 // التبديل مسموح فقط إذا بقي عدد كافٍ لبقية خانات الفئة
 // تبديل السؤال: مرة وحدة لكل فريق بكل اللعبة
@@ -140,12 +141,12 @@ function ask(text, yes) {
 const newOpen = (cat, level, key, x) => ({ cat, level, key, q: x.q, a: x.a, options: x.options, alt: x.alt || [], time: 60, show: false, win: null, opts: null, hint: false, call: 0, paused: false });
 const A = {
   count(v) { S.count = +v; },
-  cat(v) { const c = DB[v].cat; S.cats = S.cats.includes(c) ? S.cats.filter(x => x !== c) : S.cats.length < 6 ? [...S.cats, c] : S.cats; },
-  random() { S.cats = shuffle(DB.map(c => c.cat).filter(c => unused(c).length >= 5)).slice(0, 6); },
+  cat(v) { const c = DB[v].cat; S.cats = S.cats.includes(c) ? S.cats.filter(x => x !== c) : S.cats.length < NC ? [...S.cats, c] : S.cats; },
+  random() { S.cats = shuffle(DB.map(c => c.cat).filter(c => unused(c).length >= 5)).slice(0, NC); },
   clear() { S.cats = []; },
   start() {
     S.cats = S.cats.filter(c => unused(c).length >= 5);
-    if (S.cats.length !== 6) return;
+    if (S.cats.length !== NC) return;
     S.teams = S.names.slice(0, S.count).map(name => ({ name, score: 0, life: {} }));
     S.turn = 0; S.done = {}; S.open = null; S.phase = 'playing'; return true;
   },

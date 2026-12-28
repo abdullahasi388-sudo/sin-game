@@ -56,7 +56,7 @@ footer a,.co a{color:inherit;display:inline-block;padding:4px}
 .team .big{font-size:36px;padding-top:8px}
 .team button{width:44px;padding:0;font-size:20px;background:none;color:inherit;opacity:.75}
 .team small{font-size:13px;color:var(--red);font-weight:700;min-height:20px;display:block}
-.board{flex:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding:14px 24px;max-width:1500px;width:100%;margin:auto}
+.board{flex:1;display:grid;grid-template-columns:repeat(var(--n,8),minmax(0,1fr));gap:12px;padding:14px 24px;max-width:1500px;width:100%;margin:auto}
 .col{display:grid;grid-template-rows:auto repeat(5,minmax(58px,1fr));gap:8px}
 .col h2{font-size:clamp(17px,1.7vw,25px);text-align:center;display:grid;place-items:center;min-height:66px;background:var(--white);color:var(--deep);border-radius:14px 14px 4px 4px;padding:6px}
 .cell{font:400 clamp(24px,3vw,42px)/1 Lalezar;background:linear-gradient(#1bb5b1,#0f9492);color:#fff;border-radius:10px;padding:0;box-shadow:inset 0 2px 0 #6fd8d2,0 4px 0 var(--night);text-shadow:0 2px 0 #07525a}
@@ -101,6 +101,7 @@ footer a,.co a{color:inherit;display:inline-block;padding:4px}
 dialog{border:0;border-radius:18px;padding:24px;max-width:min(420px,calc(100vw - 32px));color:var(--ink);background:#fff;font-size:18px}
 dialog::backdrop{background:#053a40cc}dialog p{margin:0 0 18px}dialog div{display:flex;gap:10px}dialog button{flex:1}
 
+@media(min-width:761px) and (max-width:1000px){.board{gap:8px}.col h2{min-height:78px}}
 @media(max-width:760px){
 .hero{grid-template-columns:minmax(0,1fr) minmax(0,.8fr);padding:18px 16px 12px;gap:8px}.hero p{font-size:15px}
 .wrap,.go{padding-inline:16px}.cats{grid-template-columns:repeat(2,minmax(0,1fr))}
