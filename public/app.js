@@ -7,7 +7,7 @@ const store = {
 };
 const USED = 'sinGameUsed_v3', GAMES = 'sinGameState_v3'; // USED سجل النسخة القديمة، ينضاف للحساب ولا ينمسح
 let GAME = GAMES;
-const SIZES = [6, 8, 12, 16]; // عدد الفئات بكل لعبة، يختاره اللاعبون
+const NC = 8; // كل جولة 8 فئات و40 سؤال
 const fat = n => n + (n > 10 ? ' فئة' : ' فئات');
 const LEVELS = [100, 200, 300, 400, 500];
 const GROUPS = [
@@ -43,15 +43,16 @@ function out(e) { // الحساب انفتح بجهاز ثاني أو انقفل
 function fail(e) {
   if (!(e instanceof ApiError)) throw e;
   if (['login', 'kicked', 'closed'].includes(e.code)) return out(e);
-  if (e.code === 'done') { ME.left = 0; if (S.phase === 'playing') { S.open = null; S.phase = 'ended'; } return render(true); }
+  if (e.code === 'done') { ME.left = 0; S.open = null; S.phase = 'setup'; return render(true); }
+  if (e.code === 'nogame') { S.open = null; S.phase = 'setup'; S.gid = null; render(true); }
   tell(e.message);
 }
 function tell(t) { const d = document.getElementById('tell'); document.getElementById('tellText').textContent = t; document.getElementById('tellOk').onclick = () => d.close(); if (!d.open) d.showModal(); }
 async function enter(me) {
-  ME = me; note = ''; GAME = GAMES + ':' + me.user;
+  ME = me; ME.swaps = me.game?.swaps || 0; note = ''; GAME = GAMES + ':' + me.user;
   // أول دخول على جهاز بيه اللعبة القديمة: سجلها ينضاف لهذا الحساب مرة وحدة
   const old = store.get(USED, []);
-  if (old.length && !store.get('rasImported', false)) { try { ME = await api('import', { h: old.map(hash) }); store.set('rasImported', true); } catch (e) { if (['login', 'kicked'].includes(e.code)) return out(e); } }
+  if (old.length && !store.get('rasImported', false)) { try { ME = Object.assign(await api('import', { h: old.map(hash) }), { swaps: ME.swaps }); store.set('rasImported', true); } catch (e) { if (['login', 'kicked'].includes(e.code)) return out(e); } }
   load(); render(true);
 }
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -68,14 +69,20 @@ function firstLetter(ans, options = []) {
 }
 
 /* ===== الحالة ===== */
-const fresh = () => ({ phase: 'setup', count: 2, nc: 8, names: ['الفريق الأول', 'الفريق الثاني', 'الفريق الثالث', 'الفريق الرابع'], cats: [], teams: [], turn: 0, done: {}, open: null });
+const fresh = () => ({ phase: 'setup', count: 2, gid: null, names: ['الفريق الأول', 'الفريق الثاني', 'الفريق الثالث', 'الفريق الرابع'], cats: [], teams: [], turn: 0, done: {}, open: null });
 let S = fresh();
+// الجولة محفوظة بالحساب: إذا هذا الجهاز ما عنده آخر نسخة منها، تكمل من آخر سؤال انفتح
 function load() {
   S = Object.assign(fresh(), store.get(GAME, {}));
-  const has = c => !!catOf(c);
+  const g = ME.game, has = c => !!catOf(c);
   if (S.phase === 'log') S.phase = 'setup';
-  if (S.phase !== 'setup' && !S.cats.every(has)) S = fresh();
-  S.cats = S.cats.filter(has);
+  S.cats = S.cats.filter(has).slice(0, NC);
+  if (S.phase === 'ended' && !g?.paid) return;
+  if (g && (g.paid || S.gid === g.id)) {
+    if (S.gid === g.id && S.phase !== 'setup' && g.done.every(k => S.done[k])) return;
+    S = Object.assign(fresh(), { names: S.names, phase: 'playing', gid: g.id, cats: g.cats, teams: g.teams, turn: g.turn, count: g.teams.length, done: Object.fromEntries(g.done.map(k => [k, true])) });
+    if (g.last) S.open = newOpen(g.last.cat, g.last.level, g.cats.indexOf(g.last.cat) + '-' + g.last.level, g.last.x);
+  } else if (S.phase !== 'setup') S = Object.assign(fresh(), { names: S.names });
 }
 const save = () => { if (ME) store.set(GAME, S); };
 const app = document.getElementById('app');
@@ -95,22 +102,23 @@ function loginView() {
   return `<header class="hero"><div><h1>راس براس</h1><p>لعبة أسئلة عربية، فريق ضد فريق. 84 فئة وأكثر من 3000 سؤال.</p></div>${ART}</header>
 <section class="setup"><div class="wrap in"><form id="login"><h2>تسجيل الدخول</h2>${note ? `<p class="note" role="alert">${esc(note)}</p>` : ''}
 <label>اسم المستخدم<input id="user" name="user" autocomplete="username" autocapitalize="none" maxlength="30" required></label><label>كلمة السر<input id="pass" name="pass" type="password" autocomplete="current-password" autocapitalize="none" dir="ltr" maxlength="60" required></label><button type="button" id="eye">أظهر كلمة السر</button><button id="go" class="red">دخول</button><small>الحساب يشتغل على جهاز واحد. إذا دخلت من جهاز ثاني، يطلع من الأول.</small></form>
-<div class="buy"><h2>ما عندك حساب؟</h2><p>راسلنا واختار عدد الأسئلة، ونفتحلك حساب باسمك.</p>${INFO.packages.length ? `<ul>${INFO.packages.map(x => `<li><b>${x.n}</b> سؤال${x.price ? `<span>${esc(x.price)}</span>` : ''}</li>`).join('')}</ul>` : ''}${INFO.contact ? `<a class="btn" target="_blank" rel="noopener" href="${wa('مرحبا، أريد حساب بلعبة راس براس')}">راسلنا واتساب</a>` : ''}</div></div><p class="co">${CO}</p></section>`;
+<div class="buy"><h2>ما عندك حساب؟</h2><p>راسلنا واختار باقتك، ونفتحلك حساب باسمك. كل جولة 8 فئات و40 سؤال.</p>${INFO.packages.length ? `<ul>${INFO.packages.map(x => `<li><b>${x.n}</b> ${jword(x.n)}${x.price ? `<span>${esc(x.price)}</span>` : ''}</li>`).join('')}</ul>` : ''}${INFO.contact ? `<a class="btn" target="_blank" rel="noopener" href="${wa('مرحبا، أريد حساب بلعبة راس براس')}">راسلنا واتساب</a>` : ''}</div></div><p class="co">${CO}</p></section>`;
 }
-const renewBox = () => `<div class="renew"><h2>خلصت أسئلة اشتراكك</h2><p>جدد الاشتراك وتجيك أسئلة جديدة ما طلعتلك قبل.</p><a class="btn" target="_blank" rel="noopener" href="${wa(`مرحبا، أريد أجدد اشتراكي بلعبة راس براس. اسم المستخدم: ${ME.user}`)}">جدد عن طريق واتساب</a></div>`;
-const games = n => n === 1 ? 'لعبة وحدة' : n === 2 ? 'لعبتين' : n + (n > 10 ? ' لعبة' : ' ألعاب');
+const renewBox = () => `<div class="renew"><h2>خلصت جولات اشتراكك</h2><p>جدد الاشتراك وتجيك جولات بأسئلة جديدة ما طلعتلك قبل.</p><a class="btn" target="_blank" rel="noopener" href="${wa(`مرحبا، أريد أجدد اشتراكي بلعبة راس براس. اسم المستخدم: ${ME.user}`)}">جدد عن طريق واتساب</a></div>`;
+const jword = n => n > 2 && n < 11 ? 'جولات' : 'جولة';
+const rounds = n => n === 1 ? 'جولة وحدة' : n === 2 ? 'جولتين' : n + ' ' + jword(n);
 function setupView() {
-  const ready = S.cats.length === S.nc, avail = ME.cats.filter(c => unused(c.cat) >= 5).length, need = S.nc * 5;
-  return `<header class="hero"><div><h1>راس براس</h1><p>أهلاً ${esc(ME.name)}. كل سؤال يطلع مرة وحدة وما يرجع.</p><div class="acc"><span><b>${ME.left}</b> سؤال باقي من ${ME.quota}</span>${ME.left >= need ? `<span>يكفي ${games(Math.floor(ME.left / need))} بـ${fat(S.nc)}</span>` : ''}<button id="logout" data-a="logout">خروج</button></div></div>${ART}</header>
+  const ready = S.cats.length === NC;
+  return `<header class="hero"><div><h1>راس براس</h1><p>أهلاً ${esc(ME.name)}. كل سؤال يطلع مرة وحدة وما يرجع.</p><div class="acc"><span><b>${ME.left}</b> ${jword(ME.left)} باقية من ${ME.quota}</span><button id="logout" data-a="logout">خروج</button></div></div>${ART}</header>
 <section class="setup"><div class="wrap">${ME.left ? '' : renewBox()}<h2>الفرق</h2><div class="teams"><div class="seg" role="group" aria-label="عدد الفرق">${[2, 3, 4].map(n => `<button id="n${n}" data-a="count" data-v="${n}" aria-pressed="${S.count === n}">${n}</button>`).join('')}</div>
 ${S.names.slice(0, S.count).map((n, i) => `<label>اسم الفريق ${i + 1}<input id="name${i}" data-name="${i}" maxlength="24" value="${esc(n)}"></label>`).join('')}</div>
-<div class="row"><h2>اختاروا ${fat(S.nc)}</h2><div class="seg" role="group" aria-label="عدد الفئات">${SIZES.map(n => `<button id="z${n}" data-a="size" data-v="${n}" aria-pressed="${S.nc === n}" ${avail < n ? 'disabled' : ''}>${n}</button>`).join('')}</div><div><button id="rnd" data-a="random">اختيار عشوائي</button> <button id="clr" data-a="clear" ${S.cats.length ? '' : 'disabled'}>مسح</button></div></div>
+<div class="row"><h2>اختاروا ${fat(NC)}</h2><div><button id="rnd" data-a="random">اختيار عشوائي</button> <button id="clr" data-a="clear" ${S.cats.length ? '' : 'disabled'}>مسح</button></div></div>
 ${GROUPS.map(([g, rs]) => `<h3>${g}</h3><div class="cats">${rs.map(n => [ME.cats.find(c => c.cat === n), ME.cats.findIndex(c => c.cat === n)]).map(([c, i]) => {
     const on = S.cats.includes(c.cat), left = unused(c.cat);
-    return `<button class="cat" id="c${i}" data-a="cat" data-v="${i}" aria-pressed="${on}" ${left < 5 || (ready && !on) ? 'disabled' : ''}>${c.cat}${left < 5 ? '<small>خلصت أسئلتها</small>' : ''}</button>`;
+    return `<button class="cat" id="c${i}" data-a="cat" data-v="${i}" aria-pressed="${on}" ${left < 5 || (ready && !on) ? 'disabled' : ''}>${c.cat}<small>${left < 5 ? 'خلصت أسئلتها' : 'باقي ' + left + ' سؤال'}</small></button>`;
   }).join('')}</div>`).join('')}
 <div class="hist"><p class="left">طلعلك ${ME.seen} سؤال، وما راح يرجعون.</p><button id="tolog" data-a="log">الأسئلة الي طلعت</button></div><p class="co">${CO}</p></div></section>
-<div class="go"><div><span>${S.cats.length} من ${fat(S.nc)}${ME.left && ME.left < need ? `<small>هاللعبة بيها ${need} سؤال وباقي لك ${ME.left}، فتوكف من يخلصون.</small>` : ''}</span><button id="start" class="red" data-a="start" ${ready && ME.left ? '' : 'disabled'}>ابدأ اللعبة</button></div></div>`;
+<div class="go"><div><span>${S.cats.length} من ${fat(NC)}</span><button id="start" class="red" data-a="start" ${ready && ME.left ? '' : 'disabled'}>ابدأ الجولة</button></div></div>`;
 }
 // الأسئلة الي طلعت مع أجوبتها، مرتبة حسب الفئة
 function logView() {
@@ -121,9 +129,9 @@ function logView() {
 ${[...by].map(([c, l]) => `<details><summary>${c}<small>${l.length} من 40</small></summary><ol>${l.map(({ level, ...x }) => `<li><b>${level}</b>${x.img || x.t === 'img' || x.t === 'zoom' ? `<img loading="lazy" src="${x.img || picSrc(x.src)}" alt="">` : ''}<span>${x.q}</span><strong>${x.a}</strong></li>`).join('')}</ol></details>`).join('')}</section><footer>${CO}</footer>`;
 }
 function boardView() {
-  return `<header class="top"><h1>راس براس</h1><span class="rem">باقي ${ME.left} سؤال</span><button id="quit" data-a="quit">إنهاء اللعبة</button></header>
+  return `<header class="top"><h1>راس براس</h1><span class="rem">باقي ${rounds(ME.left)} بعد هاي</span><button id="quit" data-a="quit">إنهاء الجولة</button></header>
 <section class="score">${S.teams.map((t, i) => `<div class="team ${i === S.turn ? 'on' : ''}"><small>${i === S.turn ? 'الدور عليهم' : ''}</small><input id="t${i}" data-team="${i}" maxlength="24" aria-label="اسم الفريق ${i + 1}" value="${esc(t.name)}"><div><button id="m${i}" data-a="adj" data-v="${i},-100" aria-label="نقّص 100 من ${esc(nameOf(t, i))}">−</button><span class="big">${t.score}</span><button id="p${i}" data-a="adj" data-v="${i},100" aria-label="زوّد 100 إلى ${esc(nameOf(t, i))}">+</button></div></div>`).join('')}</section>
-<section class="board${S.cats.length > 8 ? ' two' : ''}" style="--n:${S.cats.length > 8 ? Math.ceil(S.cats.length / 2) : S.cats.length}">${S.cats.map((c, ci) => `<div class="col"><h2>${c}</h2>${LEVELS.map(l => { const k = ci + '-' + l, d = S.done[k]; return `<button class="cell" id="k${k}" data-a="open" data-v="${k}" ${d ? 'disabled' : ''} aria-label="${c} ${l} نقطة${d ? '، انتهى' : ''}">${d ? '' : l}</button>`; }).join('')}</div>`).join('')}</section><footer>${CO}</footer>`;
+<section class="board" style="--n:${S.cats.length}">${S.cats.map((c, ci) => `<div class="col"><h2>${c}</h2>${LEVELS.map(l => { const k = ci + '-' + l, d = S.done[k]; return `<button class="cell" id="k${k}" data-a="open" data-v="${k}" ${d ? 'disabled' : ''} aria-label="${c} ${l} نقطة${d ? '، انتهى' : ''}">${d ? '' : l}</button>`; }).join('')}</div>`).join('')}</section><footer>${CO}</footer>`;
 }
 // التبديل مسموح فقط إذا بقي عدد كافٍ لبقية خانات الفئة
 // تبديل السؤال: مرة وحدة لكل فريق بكل اللعبة
@@ -226,8 +234,8 @@ async function draw(cat, level, swap = false) {
   const key = `${cat}|${level}|${swap}`;
   if (pending?.key !== key) pending = { key, rid: Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('') };
   try {
-    const d = await api('draw', { cat, level, swap, rid: pending.rid });
-    pending = null; ME.left = d.left; catOf(cat).n = d.n; ME.seen++; return d.x;
+    const d = await api('draw', { cat, level, swap, rid: pending.rid, gid: S.gid, turn: S.turn, teams: S.teams });
+    pending = null; ME.left = d.left; ME.swaps = d.swaps; catOf(cat).n = d.n; ME.seen++; return d.x;
   } catch (e) { if (e.code !== 'net' && e.code !== 'server' && e.code !== 'busy') pending = null; if (e.code === 'empty') { catOf(cat).n = [0, 0, 0, 0, 0]; return null; } throw e; }
 }
 const A = {
@@ -235,18 +243,18 @@ const A = {
   logout() { ask('تطلعون من الحساب على هذا الجهاز؟ اللعبة المفتوحة تبقى محفوظة.', async () => { try { await api('logout', {}); } catch (e) { return tell(e.message); } hush(); ME = null; note = ''; render(true); }); },
   back() { S.phase = 'setup'; return true; },
   count(v) { S.count = +v; },
-  size(v) { S.nc = +v; S.cats = S.cats.slice(0, S.nc); },
-  cat(v) { const c = ME.cats[v].cat; S.cats = S.cats.includes(c) ? S.cats.filter(x => x !== c) : S.cats.length < S.nc ? [...S.cats, c] : S.cats; },
-  random() { S.cats = shuffle(ME.cats.map(c => c.cat).filter(c => unused(c) >= 5)).slice(0, S.nc); },
+  cat(v) { const c = ME.cats[v].cat; S.cats = S.cats.includes(c) ? S.cats.filter(x => x !== c) : S.cats.length < NC ? [...S.cats, c] : S.cats; },
+  random() { S.cats = shuffle(ME.cats.map(c => c.cat).filter(c => unused(c) >= 5)).slice(0, NC); },
   clear() { S.cats = []; },
   async start() {
     S.cats = S.cats.filter(c => unused(c) >= 5);
-    if (S.cats.length !== S.nc) return;
-    ME = await api('start', { teams: S.count });
+    if (S.cats.length !== NC) return;
+    ME = await api('start', { cats: S.cats, names: S.names.slice(0, S.count).map((n, i) => n.trim() || 'الفريق ' + (i + 1)) });
+    S.gid = ME.game.id; ME.swaps = ME.game.swaps;
     S.teams = S.names.slice(0, S.count).map(name => ({ name, score: 0, life: {} }));
     S.turn = 0; S.done = {}; S.open = null; S.phase = 'playing'; return true;
   },
-  quit() { ask('تنهون اللعبة وترجعون للبداية؟ النقاط راح تنمسح.', () => { hush(); S.phase = 'setup'; S.open = null; S.cats = []; render(true); }); },
+  quit() { const used = Object.keys(S.done).length; ask(used ? 'تنهون الجولة؟ هي محسوبة من رصيدكم، وما تكدرون ترجعون إلها.' : 'ترجعون للبداية؟ بعد ما فتحتوا سؤال، فالجولة ما تنحسب.', async () => { try { ME = await api('end', { gid: S.gid }); } catch (e) { return fail(e); } hush(); S.phase = 'setup'; S.gid = null; S.open = null; S.cats = []; render(true); }); },
   adj(v) { const [i, d] = v.split(',').map(Number); S.teams[i].score += d; },
   async open(v) {
     const [ci, l] = v.split('-').map(Number), x = await draw(S.cats[ci], l);
@@ -257,7 +265,7 @@ const A = {
   async swap() {
     if (!canSwap()) return;
     const o = S.open, x = await draw(o.cat, o.level, true);
-    S.teams[S.turn].life.swap = true; ME.swaps--;
+    S.teams[S.turn].life.swap = true;
     if (x) { S.open = newOpen(o.cat, o.level, o.key, x); beep(500, .4, 900); }
   },
   life(k) { const t = S.teams[S.turn], o = S.open; if (t.life[k]) return; t.life[k] = true; if (k === 'call') o.call = 30; if (k === 'hint') o.hint = true; if (k === 'opts') o.opts = shuffle(o.options); },
@@ -272,11 +280,11 @@ const A = {
     const o = S.open; if (o.win === null) return;
     if (o.win >= 0) S.teams[o.win].score += o.level;
     S.open = null; hush();
-    if (!ME.left || Object.keys(S.done).length >= S.cats.length * LEVELS.length) { S.phase = 'ended'; beep(500, .8, 1400); }
+    if (Object.keys(S.done).length >= S.cats.length * LEVELS.length) { S.phase = 'ended'; beep(500, .8, 1400); api('end', { gid: S.gid }).then(d => { if (ME) ME = d; }).catch(() => {}); }
     else S.turn = (S.turn + 1) % S.teams.length;
     return true;
   },
-  again() { S.phase = 'setup'; S.cats = []; return true; }
+  async again() { if (ME.game?.id === S.gid) ME = await api('end', { gid: S.gid }); S.phase = 'setup'; S.gid = null; S.cats = []; return true; }
 };
 app.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]');

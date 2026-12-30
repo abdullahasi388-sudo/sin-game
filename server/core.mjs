@@ -6,7 +6,8 @@ import DB from './db.mjs';
 const scrypt = promisify(scryptCb);
 const LEVELS = [100, 200, 300, 400, 500];
 const DAY = 86400;
-const SETTINGS = { contact: '905362526205', packages: [{ n: 40, price: '' }, { n: 80, price: '' }, { n: 120, price: '' }] };
+const NC = 8, CELLS = NC * LEVELS.length; // الجولة: 8 فئات، و40 سؤال
+const SETTINGS = { v: 2, contact: '905362526205', packages: [{ n: 10, price: '' }, { n: 15, price: '' }, { n: 20, price: '' }] };
 
 /* ===== رموز الأسئلة ===== */
 const hash6 = k => { let a = 2166136261, b = 5381; for (const ch of k) { a = Math.imul(a ^ ch.codePointAt(0), 16777619); b = Math.imul(b, 33) + ch.codePointAt(0) | 0; } return ((a ^ b * 7) >>> 2).toString(36).padStart(6, '0'); };
@@ -48,6 +49,15 @@ async function edit(store, key, fn, missing) {
   throw new Fail(503, 'busy', 'السيرفر مشغول، جرب مرة ثانية.');
 }
 
+// الحسابات القديمة كان رصيدها بالأسئلة: كل 40 سؤال باقي يصير جولة
+function norm(u) {
+  if (!u || u.v === 2) return u;
+  u.quota = Math.ceil(Math.max(0, u.quota - u.used) / CELLS); u.used = 0; u.game = null; u.lastDraw = null; u.v = 2;
+  u.pays = u.pays.map(({ n, ...p }) => ({ ...p, q: n })); return u;
+}
+const getUser = async (store, id) => norm(await store.get('u/' + id, { type: 'json' }));
+const editUser = (store, id, fn) => edit(store, 'u/' + id, u => fn(norm(u)));
+
 /* ===== حماية من تخمين كلمات السر ===== */
 const now = () => Math.floor(Date.now() / 1000);
 async function guard(store, key, max, window) {
@@ -60,7 +70,7 @@ async function guard(store, key, max, window) {
 async function session(store, req) {
   const [id, token] = (cookies(req).rb || '').split('.');
   if (!/^[0-9a-f]{2,240}$/.test(id || '') || !token) throw new Fail(401, 'login', 'سجّل دخولك أول.');
-  const u = await store.get('u/' + id, { type: 'json' });
+  const u = await getUser(store, id);
   check(u, token);
   return { id, token, u };
 }
@@ -70,9 +80,20 @@ function check(u, token) {
 }
 const mustOpen = u => { if (!u.open) throw new Fail(403, 'closed', 'اشتراكك مقفول. راسلنا حتى نفتحه.'); };
 const left = u => Math.max(0, u.quota - u.used);
+// الجولة المفتوحة مع آخر سؤال، حتى تكمل من نفس المكان على أي جهاز
+function gameOf(u) {
+  const g = u.game; if (!g) return null;
+  const l = u.lastDraw, e = l?.gid === g.id && BY.get(l.h);
+  return { ...g, last: e ? { cat: l.cat, level: l.level, x: strip(e.x) } : null };
+}
+const mustGame = u => { if (!u.game) throw new Fail(409, 'nogame', 'هذي الجولة انتهت. ابدأ جولة جديدة.'); };
+function teamsOf(b, old) {
+  const t = Array.isArray(b.teams) ? b.teams.slice(0, 4) : []; if (t.length !== old.length) return old;
+  return t.map(x => ({ name: clean(x?.name, 24), score: Math.max(-99999, Math.min(99999, Math.trunc(+x?.score) || 0)), life: Object.fromEntries(['call', 'opts', 'hint', 'swap'].filter(k => x?.life?.[k] === true).map(k => [k, true])) }));
+}
 function me(u) {
   const s = seenSet(u);
-  return { name: u.name, user: u.user, open: u.open, quota: u.quota, left: left(u), seen: s.size, total: LIST.length, swaps: u.game?.swaps || 0, cats: [...BANK].map(([cat, q]) => ({ cat, n: LEVELS.map(l => q[l].filter(e => !s.has(e.h)).length) })) };
+  return { name: u.name, user: u.user, open: u.open, quota: u.quota, left: left(u), seen: s.size, total: LIST.length, game: gameOf(u), cats: [...BANK].map(([cat, q]) => ({ cat, n: LEVELS.map(l => q[l].filter(e => !s.has(e.h)).length) })) };
 }
 function pick(u, cat, level) {
   const q = BANK.get(cat), s = seenSet(u);
@@ -87,77 +108,98 @@ const client = {
     const id = userId(body.user || ''), miss = new Fail(401, 'wrong', 'اسم المستخدم أو كلمة السر غلط.');
     if (!id) throw miss;
     const bad = [await guard(store, 'ip-' + sha(ip).slice(0, 24), 12, 900), await guard(store, 'u-' + sha(id).slice(0, 24), 40, 3600)];
-    const u = await store.get('u/' + id, { type: 'json' });
+    const u = await getUser(store, id);
     const h = await hashPass(body.pass || '', u?.salt || 'x');
     if (!u || !same(h, u.hash)) { await Promise.all(bad.map(f => f())); throw miss; }
     mustOpen(u);
     // جهاز واحد: كل دخول جديد يلغي الجهاز القديم
     const token = randomBytes(32).toString('base64url');
-    const v = await edit(store, 'u/' + id, v => { if (v.hash !== u.hash) throw miss; mustOpen(v); v.sess = sha(token); v.last = now(); v.ip = ip; v.device = device(req); });
+    const v = await editUser(store, id, v => { if (v.hash !== u.hash) throw miss; mustOpen(v); v.sess = sha(token); v.last = now(); v.ip = ip; v.device = device(req); });
     return [me(v), { 'set-cookie': cookie(req, 'rb', id + '.' + token, 180 * DAY) }];
   },
   async logout({ store, req }) {
-    try { const s = await session(store, req); await edit(store, 'u/' + s.id, v => { check(v, s.token); v.sess = null; }); } catch (e) { if (!(e instanceof Fail)) throw e; }
+    try { const s = await session(store, req); await editUser(store, s.id, v => { check(v, s.token); v.sess = null; }); } catch (e) { if (!(e instanceof Fail)) throw e; }
     return [{ ok: true }, { 'set-cookie': cookie(req, 'rb', '', 0) }];
   },
   async me({ store, req }) { return me((await session(store, req)).u); },
   async ping({ store, req }) { const { u } = await session(store, req); mustOpen(u); return { left: left(u), quota: u.quota }; },
   async start({ store, req, body }) {
-    const s = await session(store, req), teams = int(body.teams, 2, 4, 'عدد الفرق');
-    return me(await edit(store, 'u/' + s.id, v => { check(v, s.token); mustOpen(v); if (!left(v)) throw new Fail(402, 'done', 'خلصت أسئلة اشتراكك.'); v.game = { swaps: teams }; }));
+    const s = await session(store, req), cats = [...new Set(Array.isArray(body.cats) ? body.cats.map(String) : [])];
+    const names = Array.isArray(body.names) ? body.names.slice(0, 4).map(n => clean(n, 24)) : [];
+    if (cats.length !== NC || !cats.every(c => BANK.has(c)) || names.length < 2) throw new Fail(400, 'bad', 'اختاروا 8 فئات.');
+    return me(await editUser(store, s.id, v => {
+      check(v, s.token); mustOpen(v); if (!left(v)) throw new Fail(402, 'done', 'خلصت جولات اشتراكك.');
+      const n = me(v).cats; if (cats.some(c => n.find(x => x.cat === c).n.reduce((a, b) => a + b, 0) < LEVELS.length)) throw new Fail(409, 'empty', 'وحدة من الفئات خلصت أسئلتها، اختاروا غيرها.');
+      // الجولة تنحسب من الرصيد عند فتح أول سؤال، مو عند الضغط على البداية
+      v.game = { id: randomBytes(6).toString('hex'), cats, done: [], paid: false, swaps: names.length, turn: 0, teams: names.map(name => ({ name, score: 0, life: {} })) };
+    }));
   },
+  async end({ store, req, body }) { const s = await session(store, req); return me(await editUser(store, s.id, v => { check(v, s.token); if (v.game?.id !== body.gid) return false; v.game = null; v.lastDraw = null; })); },
   async draw({ store, req, body }) {
     const s = await session(store, req), cat = String(body.cat), level = +body.level, rid = String(body.rid || '');
     if (!BANK.has(cat) || !LEVELS.includes(level) || !/^[\w-]{8,40}$/.test(rid)) throw new Fail(400, 'bad', 'طلب غلط.');
     let e;
-    const v = await edit(store, 'u/' + s.id, v => {
+    const v = await editUser(store, s.id, v => {
       check(v, s.token); mustOpen(v);
-      // إعادة نفس الطلب بعد انقطاع النت ترجّع نفس السؤال وما تنقص الرصيد مرتين
+      // إعادة نفس الطلب بعد انقطاع النت ترجّع نفس السؤال وما تنحسب مرتين
       if (v.lastDraw?.rid === rid && BY.has(v.lastDraw.h)) { e = BY.get(v.lastDraw.h); return false; }
-      if (body.swap) { if (!v.lastDraw || !(v.game?.swaps > 0)) throw new Fail(409, 'swap', 'خلصت مرات التبديل بهذي اللعبة.'); v.game.swaps--; }
-      else { if (!left(v)) throw new Fail(402, 'done', 'خلصت أسئلة اشتراكك.'); v.used++; }
-      e = pick(v, cat, level); v.seen += e.h; v.lastDraw = { rid, h: e.h }; v.last = now();
+      mustGame(v); const g = v.game, key = g.cats.indexOf(cat) + '-' + level;
+      if (g.id !== body.gid) throw new Fail(409, 'nogame', 'هذي الجولة انتهت. ابدأ جولة جديدة.');
+      if (!g.cats.includes(cat)) throw new Fail(400, 'bad', 'هذي الفئة مو بالجولة.');
+      g.teams = teamsOf(body, g.teams); g.turn = Math.max(0, Math.min(g.teams.length - 1, Math.trunc(+body.turn) || 0));
+      if (body.swap) {
+        const s2 = seenSet(v), free = LEVELS.reduce((n, l) => n + BANK.get(cat)[l].filter(e => !s2.has(e.h)).length, 0), need = LEVELS.filter(l => !g.done.includes(g.cats.indexOf(cat) + '-' + l)).length;
+        if (!g.swaps || v.lastDraw?.gid !== g.id || v.lastDraw.cat !== cat || v.lastDraw.level !== level || free <= need) throw new Fail(409, 'swap', 'التبديل ما متوفر هسه.');
+        g.swaps--; g.teams[g.turn].life.swap = true;
+      } else {
+        if (g.done.includes(key)) throw new Fail(409, 'cell', 'هذا السؤال انفتح من قبل.');
+        if (!g.paid) { if (!left(v)) throw new Fail(402, 'done', 'خلصت جولات اشتراكك.'); v.used++; g.paid = true; }
+        g.done.push(key);
+      }
+      e = pick(v, cat, level); v.seen += e.h; v.lastDraw = { rid, h: e.h, gid: g.id, cat, level }; v.last = now();
     });
-    return { x: strip(e.x), left: left(v), n: me(v).cats.find(c => c.cat === cat).n };
+    return { x: strip(e.x), left: left(v), swaps: v.game?.swaps || 0, n: me(v).cats.find(c => c.cat === cat).n };
   },
   async log({ store, req }) { const { u } = await session(store, req), s = seenSet(u); return LIST.filter(e => s.has(e.h)).map(e => ({ cat: e.cat, level: e.level, q: e.x.q, a: e.x.a, img: e.x.img, src: e.x.src, t: e.x.t })); },
   // سجل النسخة القديمة من اللعبة ينضاف للحساب مرة وحدة، حتى ما يرجع سؤال طلع قبل
   async import({ store, req, body }) {
     const s = await session(store, req), h = (Array.isArray(body.h) ? body.h : []).slice(0, 9000).map(x => WAS.get(x) || x).filter(x => BY.has(x));
-    return me(await edit(store, 'u/' + s.id, v => { check(v, s.token); const o = seenSet(v), add = [...new Set(h)].filter(x => !o.has(x)); if (!add.length) return false; v.seen += add.join(''); }));
+    return me(await editUser(store, s.id, v => { check(v, s.token); const o = seenSet(v), add = [...new Set(h)].filter(x => !o.has(x)); if (!add.length) return false; v.seen += add.join(''); }));
   }
 };
 const device = req => { const a = req.headers.get('user-agent') || ''; return (/iPhone|iPad/.test(a) ? 'آيفون أو آيباد' : /Android/.test(a) ? 'أندرويد' : /Windows/.test(a) ? 'كمبيوتر ويندوز' : /Mac OS/.test(a) ? 'ماك' : 'جهاز آخر'); };
 
 /* ===== الأدمن ===== */
-const settings = async store => ({ ...SETTINGS, ...(await store.get('settings', { type: 'json' }) || {}) });
+const settings = async store => { const s = await store.get('settings', { type: 'json' }) || {}; return s.v === 2 ? { ...SETTINGS, ...s } : { ...SETTINGS, contact: s.contact || SETTINGS.contact }; };
 const view = (id, u) => ({ id, user: u.user, name: u.name, phone: u.phone, note: u.note, open: u.open, quota: u.quota, used: u.used, left: left(u), seen: u.seen.length / 6, online: !!u.sess, device: u.sess ? u.device : '', last: u.last, created: u.created, pays: u.pays });
 const idOf = b => { if (!/^[0-9a-f]{2,240}$/.test(b.id || '')) throw new Fail(400, 'bad', 'طلب غلط.'); return b.id; };
 const fields = (u, b) => { if ('name' in b) { u.name = clean(b.name, 60); if (!u.name) throw new Fail(400, 'bad', 'اكتب اسم العميل.'); } if ('phone' in b) u.phone = clean(b.phone, 24).replace(/[^\d+]/g, ''); if ('note' in b) u.note = clean(b.note, 300); };
-const pay = (u, b) => { const n = int(b.n, 1, 3360, 'عدد الأسئلة'), room = LIST.length - Math.max(u.seen.length / 6, 0) - left(u); if (n > room) throw new Fail(400, 'bad', `باقي لهذا العميل ${Math.max(0, room)} سؤال جديد بس ما طلعله.`); u.quota += n; u.pays = [{ at: now(), n, price: clean(b.price, 30) }, ...u.pays].slice(0, 60); };
+// أقصى جولات جديدة ممكنة بدون تكرار: الجولة 40 سؤال وفوقها 4 تبديلات، ويبقى احتياط حتى دائماً تتوفر 8 فئات
+const roomOf = u => Math.max(0, Math.floor((LIST.length - u.seen.length / 6 - 4 * BANK.size - 7 * 40) / (CELLS + 4)) - left(u));
+const pay = (u, b) => { const n = int(b.n, 1, 60, 'عدد الجولات'), room = roomOf(u); if (n > room) throw new Fail(400, 'bad', `الأسئلة الجديدة الباقية لهذا العميل تكفي ${room} جولة بس.`); u.quota += n; u.pays = [{ at: now(), n, price: clean(b.price, 30) }, ...u.pays].slice(0, 60); };
 const admin = {
   async list({ store }) {
     const { blobs } = await store.list({ prefix: 'u/' }), out = [];
-    for (let i = 0; i < blobs.length; i += 25) out.push(...await Promise.all(blobs.slice(i, i + 25).map(async b => { const u = await store.get(b.key, { type: 'json' }); return u && view(b.key.slice(2), u); })));
+    for (let i = 0; i < blobs.length; i += 25) out.push(...await Promise.all(blobs.slice(i, i + 25).map(async b => { const u = norm(await store.get(b.key, { type: 'json' })); return u && view(b.key.slice(2), u); })));
     return { users: out.filter(Boolean).sort((a, b) => b.created - a.created), settings: await settings(store), total: LIST.length };
   },
   async create({ store, body }) {
     const user = clean(body.user, 30), id = userId(user);
     if (!/^[\p{L}\p{N}_. -]{3,30}$/u.test(user)) throw new Fail(400, 'bad', 'اسم المستخدم من 3 إلى 30، حروف وأرقام بس.');
-    const u = { user, name: '', phone: '', note: '', open: true, quota: 0, used: 0, seen: '', sess: null, last: 0, created: now(), pays: [] };
+    const u = { v: 2, game: null, lastDraw: null, user, name: '', phone: '', note: '', open: true, quota: 0, used: 0, seen: '', sess: null, last: 0, created: now(), pays: [] };
     fields(u, { name: body.name, phone: body.phone, note: body.note }); pay(u, body); await setPass(u, body.pass || '');
     if (!(await store.setJSON('u/' + id, u, { onlyIfNew: true })).modified) throw new Fail(409, 'exists', 'اسم المستخدم هذا مأخوذ، اختار غيره.');
     return view(id, u);
   },
-  async update({ store, body }) { const id = idOf(body); return view(id, await edit(store, 'u/' + id, async u => { fields(u, body); if (body.pass) await setPass(u, body.pass); if (typeof body.open === 'boolean') { u.open = body.open; if (!u.open) u.sess = null; } })); },
-  async renew({ store, body }) { const id = idOf(body); return view(id, await edit(store, 'u/' + id, u => { pay(u, body); u.open = true; })); },
-  async clear({ store, body }) { const id = idOf(body); return view(id, await edit(store, 'u/' + id, u => { u.quota = u.used; })); },
-  async kick({ store, body }) { const id = idOf(body); return view(id, await edit(store, 'u/' + id, u => { u.sess = null; })); },
+  async update({ store, body }) { const id = idOf(body); return view(id, await editUser(store, id, async u => { fields(u, body); if (body.pass) await setPass(u, body.pass); if (typeof body.open === 'boolean') { u.open = body.open; if (!u.open) u.sess = null; } })); },
+  async renew({ store, body }) { const id = idOf(body); return view(id, await editUser(store, id, u => { pay(u, body); u.open = true; })); },
+  async clear({ store, body }) { const id = idOf(body); return view(id, await editUser(store, id, u => { u.quota = u.used; u.game = null; u.lastDraw = null; })); },
+  async kick({ store, body }) { const id = idOf(body); return view(id, await editUser(store, id, u => { u.sess = null; })); },
   async remove({ store, body }) { await store.delete('u/' + idOf(body)); return { ok: true }; },
   async settings({ store, body }) {
-    const contact = clean(body.contact, 24).replace(/\D/g, ''), packages = (Array.isArray(body.packages) ? body.packages : []).slice(0, 8).map(p => ({ n: int(p.n, 1, 3360, 'عدد الأسئلة'), price: clean(p.price, 30) }));
+    const contact = clean(body.contact, 24).replace(/\D/g, ''), packages = (Array.isArray(body.packages) ? body.packages : []).slice(0, 8).map(p => ({ n: int(p.n, 1, 60, 'عدد الجولات'), price: clean(p.price, 30) }));
     if (contact.length < 8) throw new Fail(400, 'bad', 'رقم الواتساب ناقص.');
-    await store.setJSON('settings', { contact, packages }); return { contact, packages };
+    await store.setJSON('settings', { v: 2, contact, packages }); return { contact, packages };
   }
 };
 async function adminLogin({ store, body, req, ip, adminPassword }) {
