@@ -16,7 +16,7 @@ if (errs.length) { console.error([...new Set(errs)]); process.exit(1); }
 const ff = a => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a], { stdio: 'inherit' });
 if (sheet) { ff(['-i', `${tmp}/%05d.jpg`, '-vf', 'scale=240:-1,tile=8x3:padding=6', '-frames:v', '1', `${outDir}/${name}-sheet.jpg`]); console.log(`${outDir}/${name}-sheet.jpg`); }
 else {
-  fs.writeFileSync(`${tmp}/a.json`, JSON.stringify({ dur: DUR, cues: CUES, music: MUSIC })); execFileSync('python3', [path.join(dir, 'music.py'), `${tmp}/a.json`, `${tmp}/a.wav`], { stdio: 'inherit' });
+  fs.writeFileSync(`${tmp}/a.json`, JSON.stringify({ dur: DUR, cues: CUES, music: process.env.WITH_MUSIC ? MUSIC : null })); execFileSync('python3', [path.join(dir, 'music.py'), `${tmp}/a.json`, `${tmp}/a.wav`], { stdio: 'inherit' });
   ff(['-framerate', String(FPS), '-i', `${tmp}/%05d.jpg`, '-i', `${tmp}/a.wav`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-af', 'loudnorm=I=-15:TP=-1.5', '-ar', '48000', '-shortest', '-movflags', '+faststart', `${outDir}/${name}.mp4`]);
   console.log(`${outDir}/${name}.mp4`, DUR + 's');
 }

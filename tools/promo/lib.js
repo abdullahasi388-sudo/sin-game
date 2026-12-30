@@ -6,4 +6,4 @@ const back = x => x <= 0 ? 0 : 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2; // Ù
 const mix = (a, b, x) => a + (b - a) * x;
 const $ = id => document.getElementById(id);
 const css = (el, o) => { el = typeof el === 'string' ? $(el) : el; for (const k in o) k.startsWith('--') ? el.style.setProperty(k, o[k]) : el.style[k] = o[k]; };
-const PHONE = '+90 536 252 62 05';
+const PHONE = '+90 536 252 72 05';

@@ -1,7 +1,7 @@
 # موسيقى ومؤثرات مولدة بالكود (بدون حقوق لأحد). music: {bpm, root, scale, style, seed, breaks:[[من,إلى]]} و cues: [[ثانية, اسم, شدة]]
 import json, sys, wave
 import numpy as np
-j = json.load(open(sys.argv[1])); R = 44100; N = int(j['dur'] * R); m = j['music']; rng = np.random.default_rng(m.get('seed', 1))
+j = json.load(open(sys.argv[1])); R = 44100; N = int(j['dur'] * R); m = j['music'] or {}; rng = np.random.default_rng(m.get('seed', 1))
 L = np.zeros(N + R * 3); W = np.zeros(N + R * 3)
 def put(buf, t, s, g=1.0):
     i = int(t * R)
@@ -21,7 +21,7 @@ def bass(n, d=.3): t = T(d); f = hz(n); return np.tanh(1.8 * (np.sin(2 * np.pi *
 def pad(n, d): t = T(d); return sum(np.sin(2 * np.pi * hz(n) * k * t) for k in (.997, 1, 1.003)) * np.sin(np.pi * np.clip(t / d, 0, 1)) ** .6 / 3
 SC = {'hijaz': [0, 1, 4, 5, 7, 8, 10], 'minor': [0, 2, 3, 5, 7, 8, 10], 'major': [0, 2, 4, 5, 7, 9, 11], 'nahawand': [0, 2, 3, 5, 7, 8, 11], 'penta': [0, 3, 5, 7, 10]}
 sc = SC[m.get('scale', 'hijaz')]; root = m.get('root', 45); note = lambda d: root + 12 * (d // len(sc)) + sc[d % len(sc)]
-beat = 60 / m.get('bpm', 110); st = beat / 4; bars = int(j['dur'] / (beat * 4)) + 1; style = m.get('style', 'pop')
+beat = 60 / m.get('bpm', 110); st = beat / 4; bars = int(j['dur'] / (beat * 4)) + 1 if m else 0; style = m.get('style', 'pop')
 prog = m.get('prog', [0, 0, 3, 4]); motif = [int(rng.integers(0, len(sc))) if rng.random() < m.get('dense', .5) else None for _ in range(16)]; motif[0] = 0
 quiet = lambda t: any(a <= t < b for a, b in m.get('breaks', []))
 K = {'pop': [0, 4, 8, 12], 'trap': [0, 6, 10], 'maqsum': [], 'soft': [0, 8]}[style]; C = {'pop': [4, 12], 'trap': [8], 'maqsum': [], 'soft': [8]}[style]

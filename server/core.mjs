@@ -8,7 +8,7 @@ const LEVELS = [100, 200, 300, 400, 500];
 const DAY = 86400;
 const API = '3'; // زيده من تتغير الطلبات بين الصفحة والسيرفر، فالصفحات القديمة المفتوحة تتحدث لحالها
 const NC = 8, CELLS = NC * LEVELS.length; // الجولة: 8 فئات، و40 سؤال
-const SETTINGS = { v: 2, contact: '905362526205', packages: [{ n: 10, price: '' }, { n: 15, price: '' }, { n: 20, price: '' }] };
+const SETTINGS = { v: 2, contact: '905362527205', packages: [{ n: 10, price: '' }, { n: 15, price: '' }, { n: 20, price: '' }] };
 
 /* ===== رموز الأسئلة ===== */
 const hash6 = k => { let a = 2166136261, b = 5381; for (const ch of k) { a = Math.imul(a ^ ch.codePointAt(0), 16777619); b = Math.imul(b, 33) + ch.codePointAt(0) | 0; } return ((a ^ b * 7) >>> 2).toString(36).padStart(6, '0'); };
@@ -203,7 +203,8 @@ const client = {
 const device = req => { const a = req.headers.get('user-agent') || ''; return (/iPhone|iPad/.test(a) ? 'آيفون أو آيباد' : /Android/.test(a) ? 'أندرويد' : /Windows/.test(a) ? 'كمبيوتر ويندوز' : /Mac OS/.test(a) ? 'ماك' : 'جهاز آخر'); };
 
 /* ===== الأدمن ===== */
-const settings = async store => { const s = await store.get('settings', { type: 'json' }) || {}; return s.v === 2 ? { ...SETTINGS, ...s } : { ...SETTINGS, contact: s.contact || SETTINGS.contact }; };
+const OLD_CONTACT = '905362526205'; // الرقم القديم المحفوظ بالإعدادات يتبدل بالجديد لحاله
+const settings = async store => { const s = await store.get('settings', { type: 'json' }) || {}; if (s.contact === OLD_CONTACT) s.contact = SETTINGS.contact; return s.v === 2 ? { ...SETTINGS, ...s } : { ...SETTINGS, contact: s.contact || SETTINGS.contact }; };
 // كم سؤال جديد باقي بكل فئة. خلصت: ما تكفي جولة (أقل من 5). قربت: أقل من 15، يعني جولتين أو أقل
 const OUT = 5, LOW = 15;
 const catsLeft = u => { const s = seenSet(u), r = reserved(u); return [...BANK].map(([cat, q]) => ({ cat, total: LEVELS.reduce((n, l) => n + q[l].length, 0), left: LEVELS.reduce((n, l) => n + q[l].filter(e => !s.has(e.h)).length, 0) - (r.get(cat) || 0) })); };
