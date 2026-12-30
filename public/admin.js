@@ -17,8 +17,9 @@ const waLink = (phone, t) => `https://wa.me/${intl(phone)}?text=${encodeURICompo
 const newPass = () => Array.from(crypto.getRandomValues(new Uint32Array(8)), n => 'abcdefghjkmnpqrstuvwxyz23456789'[n % 31]).join('');
 
 function login(msg = '') {
-  D = null; adm.innerHTML = `<header class="top"><h1>إدارة راس براس</h1></header><section class="lg"><form id="lf"><label>كلمة سر الأدمن<input id="ap" type="password" autocomplete="current-password" required></label><p class="err" role="alert">${esc(msg)}</p><button class="red">دخول</button></form></section>`;
-  document.getElementById('lf').onsubmit = async e => { e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true; try { await api('login', { pass: document.getElementById('ap').value }); await load(); } catch (x) { login(x.message); } };
+  D = null; adm.innerHTML = `<header class="top"><h1>إدارة راس براس</h1></header><section class="lg"><form id="lf"><label>كلمة سر الأدمن<input id="ap" type="password" autocomplete="current-password" autocapitalize="none" dir="ltr" required></label><button type="button" id="eye">أظهر كلمة السر</button><p class="err" role="alert">${esc(msg)}</p><button class="red">دخول</button></form></section>`;
+  document.getElementById('lf').onsubmit = async e => { e.preventDefault(); const b = e.target.querySelector('.red'); b.disabled = true; try { await api('login', { pass: document.getElementById('ap').value }); await load(); } catch (x) { login(x.message); } };
+  document.getElementById('eye').onclick = e => { const i = document.getElementById('ap'), t = i.type === 'password'; i.type = t ? 'text' : 'password'; e.target.textContent = t ? 'أخفي كلمة السر' : 'أظهر كلمة السر'; i.focus(); };
   document.getElementById('ap').focus();
 }
 async function load() { try { D = await api('list'); draw(); } catch (e) { login(e.code === 'login' ? '' : e.message); } }

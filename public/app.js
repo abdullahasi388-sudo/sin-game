@@ -94,7 +94,7 @@ function loginView() {
   const p = INFO.packages.filter(x => x.price);
   return `<header class="hero"><div><h1>راس براس</h1><p>لعبة أسئلة عربية، فريق ضد فريق. 84 فئة وأكثر من 3000 سؤال.</p></div>${ART}</header>
 <section class="setup"><div class="wrap in"><form id="login"><h2>تسجيل الدخول</h2>${note ? `<p class="note" role="alert">${esc(note)}</p>` : ''}
-<label>اسم المستخدم<input id="user" name="user" autocomplete="username" autocapitalize="none" maxlength="30" required></label><label>كلمة السر<input id="pass" name="pass" type="password" autocomplete="current-password" maxlength="60" required></label><button id="go" class="red">دخول</button><small>الحساب يشتغل على جهاز واحد. إذا دخلت من جهاز ثاني، يطلع من الأول.</small></form>
+<label>اسم المستخدم<input id="user" name="user" autocomplete="username" autocapitalize="none" maxlength="30" required></label><label>كلمة السر<input id="pass" name="pass" type="password" autocomplete="current-password" autocapitalize="none" dir="ltr" maxlength="60" required></label><button type="button" id="eye">أظهر كلمة السر</button><button id="go" class="red">دخول</button><small>الحساب يشتغل على جهاز واحد. إذا دخلت من جهاز ثاني، يطلع من الأول.</small></form>
 <div class="buy"><h2>ما عندك حساب؟</h2><p>راسلنا واختار عدد الأسئلة، ونفتحلك حساب باسمك.</p>${INFO.packages.length ? `<ul>${INFO.packages.map(x => `<li><b>${x.n}</b> سؤال${x.price ? `<span>${esc(x.price)}</span>` : ''}</li>`).join('')}</ul>` : ''}${INFO.contact ? `<a class="btn" target="_blank" rel="noopener" href="${wa('مرحبا، أريد حساب بلعبة راس براس')}">راسلنا واتساب</a>` : ''}</div></div><p class="co">${CO}</p></section>`;
 }
 const renewBox = () => `<div class="renew"><h2>خلصت أسئلة اشتراكك</h2><p>جدد الاشتراك وتجيك أسئلة جديدة ما طلعتلك قبل.</p><a class="btn" target="_blank" rel="noopener" href="${wa(`مرحبا، أريد أجدد اشتراكي بلعبة راس براس. اسم المستخدم: ${ME.user}`)}">جدد عن طريق واتساب</a></div>`;
@@ -285,6 +285,7 @@ app.addEventListener('click', async e => {
   catch (x) { fail(x); }
   finally { busy = false; clearTimeout(w); document.body.classList.remove('wait'); }
 });
+app.addEventListener('click', e => { if (e.target.id !== 'eye') return; const i = document.getElementById('pass'), t = i.type === 'password'; i.type = t ? 'text' : 'password'; e.target.textContent = t ? 'أخفي كلمة السر' : 'أظهر كلمة السر'; });
 app.addEventListener('submit', async e => {
   e.preventDefault(); if (busy) return; busy = true;
   const u = document.getElementById('user'), p = document.getElementById('pass'), g = document.getElementById('go'), user = u.value; g.disabled = true; g.textContent = 'لحظة...';
