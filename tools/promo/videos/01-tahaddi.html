@@ -1,0 +1,48 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><link rel="stylesheet" href="../lib.css"><style>
+body{background:#15110e;color:#15110e}
+.s{position:absolute;inset:0;overflow:hidden;visibility:hidden}
+.fill{position:absolute;left:0;right:0;bottom:0;height:100%}
+.big{position:absolute;left:0;right:0;top:215px;text-align:center;font:400 430px/1 Lalezar}
+.pt{position:absolute;left:0;right:0;top:590px;text-align:center;font:400 82px/1 Lalezar}
+.qq{position:absolute;left:50px;right:50px;top:690px;height:500px;display:grid;place-items:center;text-align:center;font:400 120px/1.22 Lalezar;text-wrap:balance}
+.n{position:absolute;left:0;right:0;top:1240px;text-align:center;font:400 330px/1 Lalezar}
+.a{position:absolute;left:60px;right:60px;top:1270px;height:280px;display:grid;place-items:center;font:400 190px/1 Lalezar;padding-top:34px}
+#hook h1{position:absolute;left:0;right:0;text-align:center;font:400 230px/1 Lalezar;color:#ffd23f}
+.row{position:absolute;left:70px;right:70px;height:230px;display:flex;align-items:center;justify-content:space-between;padding:26px 56px 0;font:400 92px/1 Lalezar}.row b{font:400 170px/1 Lalezar}
+.c{position:absolute;left:0;right:0;text-align:center}
+</style>
+<div class="s" id="hook" style="background:#15110e"><h1 id="h1" style="top:430px">3 أسئلة</h1><h1 id="h2" style="top:760px;font-size:150px;color:#fff">كل سؤال أصعب</h1><h1 id="h3" style="top:1080px;font-size:150px;background:#ff3d2e;color:#fff;padding:60px 0 20px">اجمع نقاطك!</h1></div>
+<div id="qs"></div>
+<div class="s" id="score" style="background:#fff4d6"><div class="c" id="st" style="top:290px;font:400 170px/1.15 Lalezar">كم نقطة<br>جمعت؟</div>
+<div class="row" id="r0" style="top:760px;background:#ffd23f"><b>100</b><span>بداية جيدة</span></div><div class="row" id="r1" style="top:1010px;background:#ff8a3d"><b>400</b><span>رأس قوي</span></div><div class="row" id="r2" style="top:1260px;background:#15110e;color:#ffd23f"><b>900</b><span>تحدَّ أصحابك!</span></div><div class="c" id="cm" style="top:1540px;font:600 58px/1.3 Readex">اكتب نقاطك في التعليقات</div></div>
+<div class="s" id="end" style="background:#ffd23f"><div class="c" id="logo" style="top:300px"><div style="width:900px;margin:auto"></div></div><div class="c" id="nm" style="top:810px;font:400 240px/1 Lalezar">راس براس</div><div class="c" id="e1" style="top:1060px;font:400 88px/1.25 Lalezar">84 فئة، والسهرة عليكم</div>
+<div class="c" id="e2" style="top:1240px;left:80px;right:80px;background:#15110e;color:#fff;padding:44px 0 36px"><div style="font:400 78px/1.1 Lalezar;color:#ffd23f">للاشتراك راسلنا واتساب</div><div dir="ltr" id="ph" style="font:600 76px/1.4 Readex"></div></div></div>
+<script src="../lib.js"></script><script>
+const Q = [
+  { p: 100, q: 'من أي فاكهة يُصنع الزبيب؟', a: 'العنب', bg: '#fff4d6', f: '#ffd23f', ink: '#15110e', ab: '#15110e', ac: '#ffd23f' },
+  { p: 300, q: 'ما الطائر الذي يضع بيضه في أعشاش غيره؟', a: 'الوقواق', bg: '#ffd9bd', f: '#ff8a3d', ink: '#15110e', ab: '#15110e', ac: '#fff' },
+  { p: 500, q: 'ما الحيوان الذي فضلاته على شكل مكعبات؟', a: 'الومبت', bg: '#15110e', f: '#e0261c', ink: '#fff', ab: '#ffd23f', ac: '#15110e' }];
+const T0 = 2.8, D = 7.4, CD = 2.2, END = T0 + D * 3, SC = 4.3, DUR = END + SC + 4.6;
+const MUSIC = { bpm: 122, root: 45, scale: 'hijaz', style: 'maqsum', seed: 7, dense: .55, breaks: Q.map((_, i) => [T0 + i * D + CD, T0 + i * D + CD + 3]) };
+const CUES = [[.1, 'boom'], [.9, 'pop'], [1.7, 'boom', .5], ...Q.flatMap((_, i) => { const s = T0 + i * D; return [[s - .2, 'whoosh'], [s + .15, 'pop'], ...[0, .5, 1, 1.5, 2, 2.5].map(x => [s + CD + x, x % 1 ? 'tock' : 'tick']), [s + CD + 3, i === 2 ? 'win' : 'ding', .9], [s + CD + 3, 'boom', .35]]; }), [END - .2, 'whoosh'], [END + .7, 'pop'], [END + 1.3, 'pop'], [END + 1.9, 'win'], [END + SC, 'boom'], [END + SC + 1.3, 'ding', .5]];
+$('qs').innerHTML = Q.map((x, i) => `<div class="s" id="q${i}" style="background:${x.bg};color:${x.ink}"><div class="fill" id="f${i}" style="background:${x.f}"></div><div class="big" id="b${i}">${x.p}</div><div class="pt" id="p${i}">نقطة</div><div class="qq" id="t${i}">${x.q}</div><div class="n" id="n${i}"></div><div class="a" id="a${i}" style="background:${x.ab};color:${x.ac}">${x.a}</div></div>`).join('');
+$('logo').firstChild.innerHTML = ART; $('ph').textContent = PHONE;
+const show = (id, v) => css(id, { visibility: v ? 'visible' : 'hidden' }), pop = (id, t, s, d = .4) => { const x = seg(t, s, s + d); css(id, { transform: `scale(${mix(.4, 1, back(x))})`, opacity: x > 0 ? 1 : 0 }); };
+const wipe = (id, t, s) => css(id, { clipPath: `inset(${(1 - io(seg(t, s, s + .35))) * 100}% 0 0 0)` });
+function frame(t) {
+  show('hook', t < T0 + .4); pop('h1', t, -.12); pop('h2', t, .9); { const x = out(seg(t, 1.6, 1.95)); css('h3', { transform: `translateX(${(1 - x) * 1100}px)` }); }
+  Q.forEach((q, i) => {
+    const s = T0 + i * D; show('q' + i, t >= s - .2 && t < s + D + .3); wipe('q' + i, t, s - .2);
+    pop('b' + i, t, s + .1); pop('p' + i, t, s + .3); { const x = out(seg(t, s + .5, s + .95)); css('t' + i, { opacity: x, transform: `translateY(${(1 - x) * 90}px)` }); }
+    // الخلفية هي المؤقت: اللون ينزل من فوق لتحت خلال 3 ثواني
+    const c = t - s - CD, k = clamp(c / 3); css('f' + i, { height: (1 - k) * 100 + '%' });
+    const on = c >= 0 && c < 3, n = $('n' + i); n.textContent = on ? 3 - Math.floor(c) : ''; const pu = c % 1; css(n, { transform: `scale(${on ? 1 + .22 * (1 - out(clamp(pu * 3))) : 1})` });
+    const r = seg(t, s + CD + 3, s + CD + 3.35); css('a' + i, { opacity: r > 0 ? 1 : 0, transform: `scale(${mix(1.6, 1, out(r))}) rotate(${mix(-7, -2, out(r))}deg)` });
+    const sh = c > 3 && c < 3.35 ? Math.sin(c * 90) * 12 * (1 - (c - 3) / .35) : 0; css('q' + i, { transform: `translateX(${sh}px)` });
+  });
+  show('score', t >= END - .2 && t < END + SC + .3); wipe('score', t, END - .2); pop('st', t, END + .05);
+  [.7, 1.3, 1.9].forEach((d, i) => { const x = out(seg(t, END + d, END + d + .35)); css('r' + i, { transform: `translateX(${(1 - x) * (i % 2 ? 1100 : -1100)}px)` }); });
+  pop('cm', t, END + 2.5); const e = END + SC; show('end', t >= e - .2); wipe('end', t, e - .2); { const x = out(seg(t, e, e + .5)); css('logo', { transform: `scale(${mix(.6, 1, back(seg(t, e, e + .5)))})`, opacity: x }); }
+  pop('nm', t, e + .35); pop('e1', t, e + .8); pop('e2', t, e + 1.3);
+}
+</script></html>
