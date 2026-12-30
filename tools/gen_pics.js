@@ -1,6 +1,6 @@
 // يولد صور SVG للأعلام والخرائط والجوازات والألغاز الصورية، ويكتب q13.txt
 // يحتاج الحزم: @twemoji/svg world-atlas topojson-client d3-geo   (NODE_PATH)
-const fs = require('fs'), path = require('path'), out = p => path.join(__dirname, '..', p);
+const fs = require('fs'), path = require('path'), out = p => path.join(__dirname, '../public', p);
 const tw = path.dirname(require.resolve('@twemoji/svg/package.json'));
 const topo = require('topojson-client'), g = require('d3-geo'), W = require('world-atlas/countries-50m.json');
 const C = {}, N = {}; for (const l of fs.readFileSync(__dirname + '/countries.txt', 'utf8').trim().split('\n')) { const [c, n, a, al] = l.split('|'); C[c] = { n, a, al }; N[n] = a; }

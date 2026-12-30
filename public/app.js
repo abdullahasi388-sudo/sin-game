@@ -5,11 +5,11 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? (mem[k] ?? d) : JSON.parse(v); } catch (e) { return mem[k] ?? d; } },
   set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const USED = 'sinGameUsed_v3', GAME = 'sinGameState_v3';
+const USED = 'sinGameUsed_v3', GAMES = 'sinGameState_v3'; // USED سجل النسخة القديمة، ينضاف للحساب ولا ينمسح
+let GAME = GAMES;
 const SIZES = [6, 8, 12, 16]; // عدد الفئات بكل لعبة، يختاره اللاعبون
 const fat = n => n + (n > 10 ? ' فئة' : ' فئات');
 const LEVELS = [100, 200, 300, 400, 500];
-const TOTAL = DB.reduce((n, c) => n + LEVELS.reduce((m, l) => m + c.q[l].length, 0), 0);
 const GROUPS = [
   ['إسلاميات', 'الأنبياء والرسل|قصص القرآن|القرآن الكريم|السيرة النبوية|الصحابة|التاريخ الإسلامي|غزوات ومعارك|أركان وعبادات|علماء المسلمين|مساجد ومقدسات|نساء في الإسلام|أحاديث وأذكار|معاني كلمات القرآن'],
   ['كرة ورياضة', 'كرة القدم|كأس العالم|نجوم الكرة|دوريات وأندية|دوري أبطال أوروبا|مدربون|مسيرة لاعب|رقم اللاعب|اسم اللاعب|من سجل الهدف|ريال مدريد|برشلونة|رياضات متنوعة'],
@@ -22,39 +22,37 @@ const GROUPS = [
   ['ألغاز وتركيز', 'بدون نقاط|كلمات معكوسة|لون الصورة|ركز شوي']
 ].map(([g, l]) => [g, l.split('|')]);
 
-/* ===== نظام عدم التكرار =====
-   السؤال يُسحب لحظة فتح الخانة ويُسجل مستخدماً قبل أن يظهر، فلا يرجع أبداً
-   حتى لو أُعيد تحميل الصفحة. لا توجد إعادة تعبئة تلقائية. */
-const used = () => new Set(store.get(USED, []));
-// أسئلة الصور والأصوات والتمثيل نصها واحد، فمفتاحها الملف أو الكلمة. و was صياغة السؤال القديمة حتى ما يرجع بعد تعديل صياغته
-const keyOf = x => x.k || x.img || x.q;
-const isSeen = (u, x) => u.has(keyOf(x)) || (x.was && u.has(x.was));
-const unused = (cat, level) => {
-  const u = used(), c = DB.find(x => x.cat === cat);
-  return (level ? [level] : LEVELS).flatMap(l => c.q[l]).filter(x => !isSeen(u, x));
-};
-function draw(cat, level) {
-  // نفس المستوى أولاً، وإذا خلص فأقرب مستوى له من نفس الفئة
-  const order = [...LEVELS].sort((a, b) => Math.abs(a - level) - Math.abs(b - level));
-  for (const l of order) {
-    const pool = unused(cat, l);
-    if (pool.length) {
-      const x = pool[Math.floor(Math.random() * pool.length)];
-      store.set(USED, [...used(), keyOf(x)]);
-      return x;
-    }
-  }
-  return null;
+/* ===== الاتصال بالسيرفر =====
+   الأسئلة والرصيد وسجل الي طلع كلها محفوظة بالحساب. السؤال ينحسب بالسيرفر قبل ما يظهر، فلا يرجع أبداً. */
+let ME = null, INFO = { contact: '', packages: [] }, LOG = null, busy = false, note = '';
+class ApiError extends Error {}
+async function api(path, body) {
+  let r, d;
+  try { r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}); d = await r.json(); }
+  catch (e) { throw Object.assign(new ApiError('ماكو اتصال بالنت. تأكدوا منه وجربوا مرة ثانية.'), { code: 'net' }); }
+  if (!r.ok) throw Object.assign(new ApiError(d.error), { code: d.code });
+  return d;
 }
-/* ===== سجل الأسئلة ونقله بين الأجهزة =====
-   كل سؤال له رمز من 6 أحرف. الكود ينضاف على سجل الجهاز الثاني وما يحذف منه شي. */
-const ALL = DB.flatMap(c => LEVELS.flatMap(l => c.q[l].map(x => ({ x, cat: c.cat, level: l }))));
+const catOf = c => ME.cats.find(x => x.cat === c);
+const unused = c => catOf(c)?.n.reduce((a, b) => a + b, 0) ?? 0;
 const hash = k => { let a = 2166136261, b = 5381; for (const ch of k) { a = Math.imul(a ^ ch.codePointAt(0), 16777619); b = Math.imul(b, 33) + ch.codePointAt(0) | 0; } return ((a ^ b * 7) >>> 2).toString(36).padStart(6, '0'); };
-const makeCode = () => { const u = used(); return 'SJ1.' + ALL.filter(({ x }) => isSeen(u, x)).map(({ x }) => hash(keyOf(x))).join('') + '.'; };
-function readCode(t) {
-  const m = String(t).replace(/\s+/g, '').match(/SJ1\.((?:[0-9a-z]{6})*)\./); if (!m) return null;
-  const h = new Set(m[1].match(/.{6}/g) || []), u = used(), add = ALL.filter(({ x }) => h.has(hash(keyOf(x))) && !u.has(keyOf(x))).map(({ x }) => keyOf(x));
-  store.set(USED, [...u, ...add]); return add.length;
+const wa = t => `https://wa.me/${INFO.contact}?text=${encodeURIComponent(t)}`;
+function out(e) { // الحساب انفتح بجهاز ثاني أو انقفل: اللعبة تبقى محفوظة وتكمل بعد الدخول
+  hush(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); ME = null; note = e.message; render(true);
+}
+function fail(e) {
+  if (!(e instanceof ApiError)) throw e;
+  if (['login', 'kicked', 'closed'].includes(e.code)) return out(e);
+  if (e.code === 'done') { ME.left = 0; if (S.phase === 'playing') { S.open = null; S.phase = 'ended'; } return render(true); }
+  tell(e.message);
+}
+function tell(t) { const d = document.getElementById('tell'); document.getElementById('tellText').textContent = t; document.getElementById('tellOk').onclick = () => d.close(); if (!d.open) d.showModal(); }
+async function enter(me) {
+  ME = me; note = ''; GAME = GAMES + ':' + me.user;
+  // أول دخول على جهاز بيه اللعبة القديمة: سجلها ينضاف لهذا الحساب مرة وحدة
+  const old = store.get(USED, []);
+  if (old.length && !store.get('rasImported', false)) { try { ME = await api('import', { h: old.map(hash) }); store.set('rasImported', true); } catch (e) { if (['login', 'kicked'].includes(e.code)) return out(e); } }
+  load(); render(true);
 }
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -71,22 +69,15 @@ function firstLetter(ans, options = []) {
 
 /* ===== الحالة ===== */
 const fresh = () => ({ phase: 'setup', count: 2, nc: 8, names: ['الفريق الأول', 'الفريق الثاني', 'الفريق الثالث', 'الفريق الرابع'], cats: [], teams: [], turn: 0, done: {}, open: null });
-let S = Object.assign(fresh(), store.get(GAME, {}));
-if (S.phase === 'log') S.phase = 'setup';
-// سؤال مفتوح انحذفت صورته أو صوته بتحديث جديد
-if (S.open && (S.open.src || S.open.img) && !ALL.some(({ x }) => x.src === S.open.src && x.img === S.open.img)) S.open = null;
-// لعبة محفوظة بيها فئة انحذفت أو تغير اسمها: نرتب الخانات من جديد
-{
-  const RENAMED = { 'كرتون وأنمي': 'أنمي', 'خمن الصورة': 'خمن الفيلم', 'ممثلون سوريون وأتراك': 'ممثلون سوريون' }, has = c => DB.some(d => d.cat === c);
-  const old = S.cats.map(c => RENAMED[c] || c), idx = {}; let n = 0;
-  old.forEach((c, i) => { if (has(c)) idx[i] = n++; });
-  const move = k => { const [i, l] = k.split('-'); return i in idx ? idx[i] + '-' + l : null; };
-  S.done = Object.fromEntries(Object.keys(S.done).map(move).filter(Boolean).map(k => [k, true]));
-  if (S.open) { S.open.cat = RENAMED[S.open.cat] || S.open.cat; if (has(S.open.cat)) S.open.key = move(S.open.key); else S.open = null; }
-  S.cats = old.filter(has);
-  if (S.phase === 'playing' && !S.open && Object.keys(S.done).length >= S.cats.length * LEVELS.length) S.phase = 'ended';
+let S = fresh();
+function load() {
+  S = Object.assign(fresh(), store.get(GAME, {}));
+  const has = c => !!catOf(c);
+  if (S.phase === 'log') S.phase = 'setup';
+  if (S.phase !== 'setup' && !S.cats.every(has)) S = fresh();
+  S.cats = S.cats.filter(has);
 }
-const save = () => store.set(GAME, S);
+const save = () => { if (ME) store.set(GAME, S); };
 const app = document.getElementById('app');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const nameOf = (t, i) => t.name.trim() || 'الفريق ' + (i + 1);
@@ -99,35 +90,43 @@ const ART = `<svg class="art" viewBox="0 0 560 300" role="img" aria-label="رأ�
 const CO = 'برمجة وتطوير عبدالله العاصي <a href="tel:05362526205" dir="ltr">05362526205</a>';
 
 /* ===== الشاشات ===== */
+function loginView() {
+  const p = INFO.packages.filter(x => x.price);
+  return `<header class="hero"><div><h1>راس براس</h1><p>لعبة أسئلة عربية، فريق ضد فريق. 84 فئة وأكثر من 3000 سؤال.</p></div>${ART}</header>
+<section class="setup"><div class="wrap in"><form id="login"><h2>تسجيل الدخول</h2>${note ? `<p class="note" role="alert">${esc(note)}</p>` : ''}
+<label>اسم المستخدم<input id="user" name="user" autocomplete="username" autocapitalize="none" maxlength="30" required></label><label>كلمة السر<input id="pass" name="pass" type="password" autocomplete="current-password" maxlength="60" required></label><button id="go" class="red">دخول</button><small>الحساب يشتغل على جهاز واحد. إذا دخلت من جهاز ثاني، يطلع من الأول.</small></form>
+<div class="buy"><h2>ما عندك حساب؟</h2><p>راسلنا واختار عدد الأسئلة، ونفتحلك حساب باسمك.</p>${INFO.packages.length ? `<ul>${INFO.packages.map(x => `<li><b>${x.n}</b> سؤال${x.price ? `<span>${esc(x.price)}</span>` : ''}</li>`).join('')}</ul>` : ''}${INFO.contact ? `<a class="btn" target="_blank" rel="noopener" href="${wa('مرحبا، أريد حساب بلعبة راس براس')}">راسلنا واتساب</a>` : ''}</div></div><p class="co">${CO}</p></section>`;
+}
+const renewBox = () => `<div class="renew"><h2>خلصت أسئلة اشتراكك</h2><p>جدد الاشتراك وتجيك أسئلة جديدة ما طلعتلك قبل.</p><a class="btn" target="_blank" rel="noopener" href="${wa(`مرحبا، أريد أجدد اشتراكي بلعبة راس براس. اسم المستخدم: ${ME.user}`)}">جدد عن طريق واتساب</a></div>`;
 function setupView() {
-  const seen = used(), u = DB.reduce((n, c) => n + LEVELS.reduce((m, l) => m + c.q[l].filter(x => isSeen(seen, x)).length, 0), 0), ready = S.cats.length === S.nc, avail = DB.filter(c => unused(c.cat).length >= 5).length;
-  return `<header class="hero"><div><h1>راس براس</h1><p>${DB.length} فئة و${TOTAL} سؤال. كل سؤال يطلع مرة وحدة وما يرجع.</p></div>${ART}</header>
-<section class="setup"><div class="wrap"><h2>الفرق</h2><div class="teams"><div class="seg" role="group" aria-label="عدد الفرق">${[2, 3, 4].map(n => `<button id="n${n}" data-a="count" data-v="${n}" aria-pressed="${S.count === n}">${n}</button>`).join('')}</div>
+  const ready = S.cats.length === S.nc, avail = ME.cats.filter(c => unused(c.cat) >= 5).length, need = S.nc * 5;
+  return `<header class="hero"><div><h1>راس براس</h1><p>أهلاً ${esc(ME.name)}. كل سؤال يطلع مرة وحدة وما يرجع.</p><div class="acc"><span><b>${ME.left}</b> سؤال باقي من ${ME.quota}</span><button id="logout" data-a="logout">خروج</button></div></div>${ART}</header>
+<section class="setup"><div class="wrap">${ME.left ? '' : renewBox()}<h2>الفرق</h2><div class="teams"><div class="seg" role="group" aria-label="عدد الفرق">${[2, 3, 4].map(n => `<button id="n${n}" data-a="count" data-v="${n}" aria-pressed="${S.count === n}">${n}</button>`).join('')}</div>
 ${S.names.slice(0, S.count).map((n, i) => `<label>اسم الفريق ${i + 1}<input id="name${i}" data-name="${i}" maxlength="24" value="${esc(n)}"></label>`).join('')}</div>
 <div class="row"><h2>اختاروا ${fat(S.nc)}</h2><div class="seg" role="group" aria-label="عدد الفئات">${SIZES.map(n => `<button id="z${n}" data-a="size" data-v="${n}" aria-pressed="${S.nc === n}" ${avail < n ? 'disabled' : ''}>${n}</button>`).join('')}</div><div><button id="rnd" data-a="random">اختيار عشوائي</button> <button id="clr" data-a="clear" ${S.cats.length ? '' : 'disabled'}>مسح</button></div></div>
-${GROUPS.map(([g, rs]) => `<h3>${g}</h3><div class="cats">${rs.map(n => [DB.find(c => c.cat === n), DB.findIndex(c => c.cat === n)]).map(([c, i]) => {
-    const on = S.cats.includes(c.cat), left = unused(c.cat).length;
+${GROUPS.map(([g, rs]) => `<h3>${g}</h3><div class="cats">${rs.map(n => [ME.cats.find(c => c.cat === n), ME.cats.findIndex(c => c.cat === n)]).map(([c, i]) => {
+    const on = S.cats.includes(c.cat), left = unused(c.cat);
     return `<button class="cat" id="c${i}" data-a="cat" data-v="${i}" aria-pressed="${on}" ${left < 5 || (ready && !on) ? 'disabled' : ''}>${c.cat}<small>${left < 5 ? 'خلصت أسئلتها' : 'باقي ' + left + ' سؤال'}</small></button>`;
   }).join('')}</div>`).join('')}
-<div class="hist"><p class="left">انسحب ${u} سؤال من أصل ${TOTAL}، وما راح يرجعون.</p><button id="tolog" data-a="log">الأسئلة الي طلعت</button><button id="tomove" data-a="move">نقل السجل لجهاز ثاني</button></div><p class="co">${CO}</p></div></section>
-<div class="go"><div><span>${S.cats.length} من ${fat(S.nc)}</span><button id="start" class="red" data-a="start" ${ready ? '' : 'disabled'}>ابدأ اللعبة</button></div></div>`;
+<div class="hist"><p class="left">طلعلك ${ME.seen} سؤال، وما راح يرجعون.</p><button id="tolog" data-a="log">الأسئلة الي طلعت</button></div><p class="co">${CO}</p></div></section>
+<div class="go"><div><span>${S.cats.length} من ${fat(S.nc)}${ME.left && ME.left < need ? `<small>هاللعبة بيها ${need} سؤال وباقي لك ${ME.left}، فتوكف من يخلصون.</small>` : ''}</span><button id="start" class="red" data-a="start" ${ready && ME.left ? '' : 'disabled'}>ابدأ اللعبة</button></div></div>`;
 }
 // الأسئلة الي طلعت مع أجوبتها، مرتبة حسب الفئة
 function logView() {
-  const u = used(), seen = ALL.filter(({ x }) => isSeen(u, x)), by = new Map();
+  const seen = LOG || [], by = new Map();
   for (const s of seen) by.set(s.cat, [...(by.get(s.cat) || []), s]);
   return `<header class="top"><h1>الأسئلة الي طلعت</h1><button id="back" data-a="back">رجوع</button></header>
-<section class="log"><p>${seen.length ? `${seen.length} سؤال من ${fat(by.size)}. اضغطوا على الفئة حتى تشوفون أسئلتها وأجوبتها.` : 'بعد ما طلع أي سؤال على هذا الجهاز.'}</p>
-${[...by].map(([c, l]) => `<details><summary>${c}<small>${l.length} من 40</small></summary><ol>${l.map(({ x, level }) => `<li><b>${level}</b>${x.img || x.t === 'img' || x.t === 'zoom' ? `<img loading="lazy" src="${x.img || picSrc(x.src)}" alt="">` : ''}<span>${x.q}</span><strong>${x.a}</strong></li>`).join('')}</ol></details>`).join('')}</section><footer>${CO}</footer>`;
+<section class="log"><p>${seen.length ? `${seen.length} سؤال من ${fat(by.size)}. اضغطوا على الفئة حتى تشوفون أسئلتها وأجوبتها.` : 'بعد ما طلع أي سؤال بهذا الحساب.'}</p>
+${[...by].map(([c, l]) => `<details><summary>${c}<small>${l.length} من 40</small></summary><ol>${l.map(({ level, ...x }) => `<li><b>${level}</b>${x.img || x.t === 'img' || x.t === 'zoom' ? `<img loading="lazy" src="${x.img || picSrc(x.src)}" alt="">` : ''}<span>${x.q}</span><strong>${x.a}</strong></li>`).join('')}</ol></details>`).join('')}</section><footer>${CO}</footer>`;
 }
 function boardView() {
-  return `<header class="top"><h1>راس براس</h1><button id="quit" data-a="quit">إنهاء اللعبة</button></header>
+  return `<header class="top"><h1>راس براس</h1><span class="rem">باقي ${ME.left} سؤال</span><button id="quit" data-a="quit">إنهاء اللعبة</button></header>
 <section class="score">${S.teams.map((t, i) => `<div class="team ${i === S.turn ? 'on' : ''}"><small>${i === S.turn ? 'الدور عليهم' : ''}</small><input id="t${i}" data-team="${i}" maxlength="24" aria-label="اسم الفريق ${i + 1}" value="${esc(t.name)}"><div><button id="m${i}" data-a="adj" data-v="${i},-100" aria-label="نقّص 100 من ${esc(nameOf(t, i))}">−</button><span class="big">${t.score}</span><button id="p${i}" data-a="adj" data-v="${i},100" aria-label="زوّد 100 إلى ${esc(nameOf(t, i))}">+</button></div></div>`).join('')}</section>
 <section class="board${S.cats.length > 8 ? ' two' : ''}" style="--n:${S.cats.length > 8 ? Math.ceil(S.cats.length / 2) : S.cats.length}">${S.cats.map((c, ci) => `<div class="col"><h2>${c}</h2>${LEVELS.map(l => { const k = ci + '-' + l, d = S.done[k]; return `<button class="cell" id="k${k}" data-a="open" data-v="${k}" ${d ? 'disabled' : ''} aria-label="${c} ${l} نقطة${d ? '، انتهى' : ''}">${d ? '' : l}</button>`; }).join('')}</div>`).join('')}</section><footer>${CO}</footer>`;
 }
 // التبديل مسموح فقط إذا بقي عدد كافٍ لبقية خانات الفئة
 // تبديل السؤال: مرة وحدة لكل فريق بكل اللعبة
-const canSwap = () => { if (S.teams[S.turn].life.swap) return false; const ci = S.cats.indexOf(S.open.cat); const need = LEVELS.filter(l => !S.done[ci + '-' + l]).length; return unused(S.open.cat).length > need; };
+const canSwap = () => { if (S.teams[S.turn].life.swap) return false; const ci = S.cats.indexOf(S.open.cat); const need = LEVELS.filter(l => !S.done[ci + '-' + l]).length; return ME.swaps > 0 && unused(S.open.cat) > need; };
 const picSrc = s => window.PICS?.[s] ? 'data:image/svg+xml,' + encodeURIComponent(PICS[s]).replace(/'/g, '%27') : s;
 // صورة أو صوت أو تمثيل أو رسم، حسب نوع السؤال
 function mediaView(o) {
@@ -150,12 +149,12 @@ ${o.call > 0 && !o.show ? `<div class="call"><h2>اتصال بصديق</h2><span
 }
 function endView() {
   const r = S.teams.map((t, i) => ({ n: nameOf(t, i), s: t.score })).sort((a, b) => b.s - a.s), top = r.filter(x => x.s === r[0].s);
-  return `<section class="end"><p class="sm">${top.length > 1 ? 'تعادل بين' : 'الفريق الفائز'}</p><h1>${top.map(x => esc(x.n)).join(' و')}</h1><ol>${r.map(x => `<li class="${x.s === r[0].s ? 'win' : ''}"><span>${esc(x.n)}</span><span>${x.s} نقطة</span></li>`).join('')}</ol><button id="again" class="red" data-a="again">جولة جديدة بأسئلة جديدة</button></section><footer>${CO}</footer>`;
+  return `<section class="end"><p class="sm">${top.length > 1 ? 'تعادل بين' : 'الفريق الفائز'}</p><h1>${top.map(x => esc(x.n)).join(' و')}</h1><ol>${r.map(x => `<li class="${x.s === r[0].s ? 'win' : ''}"><span>${esc(x.n)}</span><span>${x.s} نقطة</span></li>`).join('')}</ol>${ME.left ? '<button id="again" class="red" data-a="again">جولة جديدة بأسئلة جديدة</button>' : renewBox() + '<button id="again" data-a="again">رجوع للبداية</button>'}</section><footer>${CO}</footer>`;
 }
 function render(top) {
   const f = document.activeElement?.id;
-  app.innerHTML = S.phase === 'setup' ? setupView() : S.phase === 'log' ? logView() : S.phase === 'ended' ? endView() : S.open ? questionView() : boardView();
-  if (S.open) { paintTime(); paintPad(); }
+  app.innerHTML = !ME ? loginView() : S.phase === 'setup' ? setupView() : S.phase === 'log' ? logView() : S.phase === 'ended' ? endView() : S.open ? questionView() : boardView();
+  if (ME && S.open) { paintTime(); paintPad(); }
   if (top) scrollTo(0, 0);
   if (f) document.getElementById(f)?.focus({ preventScroll: true });
   save();
@@ -170,7 +169,7 @@ function paintTime() {
   el.classList.toggle('end', o.time <= 10);
 }
 setInterval(() => {
-  const o = S.open;
+  const o = ME && S.open;
   if (!o || o.show || o.paused || document.querySelector('dialog[open]')) return;
   if (o.call > 0) {
     if (--o.call === 0) { beep(300, .5); render(); }
@@ -220,41 +219,44 @@ function ask(text, yes) {
   d.showModal();
 }
 const newOpen = (cat, level, key, x) => (hush(), lines = [], { cat, level, key, q: x.q, a: x.a, options: x.options, alt: x.alt || [], img: x.img, k: x.k, t: x.t, src: x.src, peek: false, credit: x.credit, time: 60, show: false, win: null, opts: null, hint: false, call: 0, paused: false });
-function moveDialog() {
-  const d = document.getElementById('move'), out = document.getElementById('mvOut'), inp = document.getElementById('mvIn'), msg = document.getElementById('mvMsg');
-  out.value = makeCode(); inp.value = ''; msg.textContent = '';
-  document.getElementById('mvCopy').onclick = async () => { out.select(); try { await navigator.clipboard.writeText(out.value); } catch (e) { document.execCommand('copy'); } msg.textContent = 'انتسخ الكود. ارسلوه لنفسكم وافتحوا اللعبة بالجهاز الثاني.'; };
-  document.getElementById('mvAdd').onclick = () => { const n = readCode(inp.value); msg.textContent = n === null ? 'الكود ناقص أو غلط. انسخوه كامل من أوله لآخره.' : n ? `انضاف ${n} سؤال للسجل، وما راح يطلعون هنا.` : 'كل أسئلة هذا الكود مسجلة هنا من قبل.'; if (n) { out.value = makeCode(); render(); } };
-  document.getElementById('mvClose').onclick = () => d.close();
-  d.showModal();
+// رقم الطلب ينحفظ لحد ما يوصل الجواب: إذا انقطع النت وأعدتوا، يجي نفس السؤال وما ينقص الرصيد مرتين
+let pending = null;
+async function draw(cat, level, swap = false) {
+  const key = `${cat}|${level}|${swap}`;
+  if (pending?.key !== key) pending = { key, rid: Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('') };
+  try {
+    const d = await api('draw', { cat, level, swap, rid: pending.rid });
+    pending = null; ME.left = d.left; catOf(cat).n = d.n; ME.seen++; return d.x;
+  } catch (e) { if (e.code !== 'net' && e.code !== 'server' && e.code !== 'busy') pending = null; if (e.code === 'empty') { catOf(cat).n = [0, 0, 0, 0, 0]; return null; } throw e; }
 }
 const A = {
-  log() { S.phase = 'log'; return true; },
+  async log() { LOG = await api('log'); S.phase = 'log'; return true; },
+  logout() { ask('تطلعون من الحساب على هذا الجهاز؟ اللعبة المفتوحة تبقى محفوظة.', async () => { try { await api('logout', {}); } catch (e) { return tell(e.message); } hush(); ME = null; note = ''; render(true); }); },
   back() { S.phase = 'setup'; return true; },
-  move() { moveDialog(); },
   count(v) { S.count = +v; },
   size(v) { S.nc = +v; S.cats = S.cats.slice(0, S.nc); },
-  cat(v) { const c = DB[v].cat; S.cats = S.cats.includes(c) ? S.cats.filter(x => x !== c) : S.cats.length < S.nc ? [...S.cats, c] : S.cats; },
-  random() { S.cats = shuffle(DB.map(c => c.cat).filter(c => unused(c).length >= 5)).slice(0, S.nc); },
+  cat(v) { const c = ME.cats[v].cat; S.cats = S.cats.includes(c) ? S.cats.filter(x => x !== c) : S.cats.length < S.nc ? [...S.cats, c] : S.cats; },
+  random() { S.cats = shuffle(ME.cats.map(c => c.cat).filter(c => unused(c) >= 5)).slice(0, S.nc); },
   clear() { S.cats = []; },
-  start() {
-    S.cats = S.cats.filter(c => unused(c).length >= 5);
+  async start() {
+    S.cats = S.cats.filter(c => unused(c) >= 5);
     if (S.cats.length !== S.nc) return;
+    ME = await api('start', { teams: S.count });
     S.teams = S.names.slice(0, S.count).map(name => ({ name, score: 0, life: {} }));
     S.turn = 0; S.done = {}; S.open = null; S.phase = 'playing'; return true;
   },
   quit() { ask('تنهون اللعبة وترجعون للبداية؟ النقاط راح تنمسح.', () => { hush(); S.phase = 'setup'; S.open = null; S.cats = []; render(true); }); },
   adj(v) { const [i, d] = v.split(',').map(Number); S.teams[i].score += d; },
-  open(v) {
-    const [ci, l] = v.split('-').map(Number), x = draw(S.cats[ci], l);
+  async open(v) {
+    const [ci, l] = v.split('-').map(Number), x = await draw(S.cats[ci], l);
     S.done[v] = true;
     if (x) { S.open = newOpen(S.cats[ci], l, v, x); beep(600, .5, 1200); }
     return true;
   },
-  swap() {
+  async swap() {
     if (!canSwap()) return;
-    S.teams[S.turn].life.swap = true;
-    const o = S.open, x = draw(o.cat, o.level);
+    const o = S.open, x = await draw(o.cat, o.level, true);
+    S.teams[S.turn].life.swap = true; ME.swaps--;
     if (x) { S.open = newOpen(o.cat, o.level, o.key, x); beep(500, .4, 900); }
   },
   life(k) { const t = S.teams[S.turn], o = S.open; if (t.life[k]) return; t.life[k] = true; if (k === 'call') o.call = 30; if (k === 'hint') o.hint = true; if (k === 'opts') o.opts = shuffle(o.options); },
@@ -269,25 +271,41 @@ const A = {
     const o = S.open; if (o.win === null) return;
     if (o.win >= 0) S.teams[o.win].score += o.level;
     S.open = null; hush();
-    if (Object.keys(S.done).length >= S.cats.length * LEVELS.length) { S.phase = 'ended'; beep(500, .8, 1400); }
+    if (!ME.left || Object.keys(S.done).length >= S.cats.length * LEVELS.length) { S.phase = 'ended'; beep(500, .8, 1400); }
     else S.turn = (S.turn + 1) % S.teams.length;
     return true;
   },
   again() { S.phase = 'setup'; S.cats = []; return true; }
 };
-app.addEventListener('click', e => {
+app.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]');
-  if (b && !b.disabled) render(A[b.dataset.a](b.dataset.v) === true);
+  if (!b || b.disabled || busy) return;
+  busy = true; const w = setTimeout(() => document.body.classList.add('wait'), 250);
+  try { const top = await A[b.dataset.a](b.dataset.v) === true; if (ME) render(top); }
+  catch (x) { fail(x); }
+  finally { busy = false; clearTimeout(w); document.body.classList.remove('wait'); }
+});
+app.addEventListener('submit', async e => {
+  e.preventDefault(); if (busy) return; busy = true;
+  const u = document.getElementById('user'), p = document.getElementById('pass'), g = document.getElementById('go'), user = u.value; g.disabled = true; g.textContent = 'لحظة...';
+  try { await enter(await api('login', { user, pass: p.value })); }
+  catch (x) { note = x.message; render(); document.getElementById('user').value = user; document.getElementById('pass').focus(); }
+  finally { busy = false; }
 });
 app.addEventListener('input', e => {
+  if (!ME) return;
   const d = e.target.dataset;
   if (d.name) S.names[d.name] = e.target.value;
   if (d.team) S.teams[d.team].name = e.target.value;
   save();
 });
-render();
+// إذا الحساب انفتح من جهاز ثاني، هذا الجهاز يطلع خلال دقيقة
+async function ping() { if (!ME || busy || document.hidden) return; try { const d = await api('ping'); if (ME && !busy && d.quota !== ME.quota) { ME.quota = d.quota; ME.left = d.left; if (S.phase !== 'playing') render(); } } catch (e) { if (['login', 'kicked', 'closed'].includes(e.code)) out(e); } }
+setInterval(ping, 60000); document.addEventListener('visibilitychange', ping);
+(async () => {
+  const info = api('info').then(d => { INFO = d; }).catch(() => {});
+  try { const me = await api('me'); await info; if (!me.open) throw Object.assign(new ApiError('اشتراكك مقفول. راسلنا حتى نفتحه.'), { code: 'closed' }); await enter(me); }
+  catch (e) { await info; note = e.code === 'login' ? '' : e.message; render(); }
+})();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && self === top) navigator.serviceWorker.register('sw.js').catch(() => {});
-
-// للمطور فقط: تصفير سجل الأسئلة من الكونسول
-window.resetUsedQuestions = () => { store.set(USED, []); render(); };

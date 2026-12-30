@@ -1,1 +1,4 @@
-sin-game.zip
+node_modules/
+.netlify/
+*.zip
+.env

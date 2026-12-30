@@ -1,0 +1,64 @@
+'use strict';
+const adm = document.getElementById('adm'), dlg = document.getElementById('dlg'), dform = document.getElementById('dform');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+let D = null, find = '';
+async function api(path, body) {
+  let r, d;
+  try { r = await fetch('/api/admin/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}); d = await r.json(); }
+  catch (e) { throw Error('ماكو اتصال بالنت.'); }
+  if (!r.ok) throw Object.assign(Error(d.error), { code: d.code });
+  return d;
+}
+const date = t => t ? new Date(t * 1000).toLocaleDateString('ar-IQ-u-nu-latn', { year: 'numeric', month: 'numeric', day: 'numeric' }) : 'بعد ما دخل';
+// رقم محلي عراقي أو سوري أو تركي يتحول لرقم دولي حتى ينفتح واتساب
+const intl = p => { let d = String(p).replace(/\D/g, ''); if (String(p).startsWith('+')) return d; if (d.startsWith('00')) return d.slice(2); if (/^07\d{9}$/.test(d)) return '964' + d.slice(1); if (/^05\d{9}$/.test(d)) return '90' + d.slice(1); if (/^09\d{8}$/.test(d)) return '963' + d.slice(1); return d.startsWith('0') ? '' : d; };
+const waLink = (phone, t) => `https://wa.me/${intl(phone)}?text=${encodeURIComponent(t)}`;
+// كلمة سر سهلة القراءة: بدون أحرف تتشابه
+const newPass = () => Array.from(crypto.getRandomValues(new Uint32Array(8)), n => 'abcdefghjkmnpqrstuvwxyz23456789'[n % 31]).join('');
+
+function login(msg = '') {
+  D = null; adm.innerHTML = `<header class="top"><h1>إدارة راس براس</h1></header><section class="lg"><form id="lf"><label>كلمة سر الأدمن<input id="ap" type="password" autocomplete="current-password" required></label><p class="err" role="alert">${esc(msg)}</p><button class="red">دخول</button></form></section>`;
+  document.getElementById('lf').onsubmit = async e => { e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true; try { await api('login', { pass: document.getElementById('ap').value }); await load(); } catch (x) { login(x.message); } };
+  document.getElementById('ap').focus();
+}
+async function load() { try { D = await api('list'); draw(); } catch (e) { login(e.code === 'login' ? '' : e.message); } }
+function rows() {
+  const f = find.trim().toLowerCase(), l = D.users.filter(u => !f || [u.name, u.user, u.phone, u.note].some(x => String(x).toLowerCase().includes(f)));
+  return l.length ? `<ul class="users">${l.map(u => `<li><div><h2>${esc(u.name)}</h2><p>اسم المستخدم: <bdi>${esc(u.user)}</bdi></p><p>الموبايل: <bdi dir="ltr">${esc(u.phone) || 'ما مكتوب'}</bdi></p>${u.note ? `<p>${esc(u.note)}</p>` : ''}</div>
+<div><p class="st ${!u.open || !u.left ? 'off' : 'ok'}">${!u.open ? 'مقفول' : !u.left ? 'خلصت أسئلته' : 'مفتوح'}</p><div class="meter"><i style="width:${u.quota ? u.left / u.quota * 100 : 0}%"></i></div><p>باقي ${u.left} سؤال من ${u.quota}</p><p>${u.online ? 'مسجل على: ' + esc(u.device) : 'مو مسجل على أي جهاز'}، آخر استعمال: ${date(u.last)}</p></div>
+<div class="acts" data-id="${u.id}"><button class="red" data-d="renew">تجديد</button><button data-d="edit">تعديل</button><button data-d="toggle">${u.open ? 'قفل' : 'فتح'}</button><button data-d="more">المزيد</button></div></li>`).join('')}</ul>` : `<p>${D.users.length ? 'ماكو عميل بهذا البحث.' : 'بعد ما عندك عملاء. اضغط «حساب جديد» وافتح أول حساب.'}</p>`;
+}
+function draw() {
+  adm.innerHTML = `<header class="top"><h1>إدارة راس براس</h1><div><button data-d="settings">الأسعار والواتساب</button><button data-d="logout">خروج</button></div></header><section><div class="bar"><input id="find" type="search" placeholder="ابحث بالاسم أو الموبايل" aria-label="بحث" value="${esc(find)}"><button class="red" data-d="create">حساب جديد</button></div><p class="sum">${D.users.length} عميل، منهم ${D.users.filter(u => u.open && u.left).length} اشتراكهم شغال</p><div id="rows">${rows()}</div></section>`;
+}
+adm.addEventListener('input', e => { if (e.target.id === 'find') { find = e.target.value; document.getElementById('rows').innerHTML = rows(); } });
+
+/* نافذة: عنوان وحقول وزر حفظ */
+function open(title, body, okText, ok, red = true) {
+  dform.innerHTML = `<h2>${title}</h2>${body}<p class="err" role="alert" id="derr"></p><div class="end2">${okText ? `<button id="dok" class="${red ? 'red' : ''}">${okText}</button>` : ''}<button type="button" id="dno">${okText ? 'إلغاء' : 'تمام'}</button></div>`;
+  document.getElementById('dno').onclick = () => dlg.close();
+  dform.onsubmit = async e => { e.preventDefault(); if (!okText) return dlg.close(); const b = document.getElementById('dok'); b.disabled = true; try { await ok(Object.fromEntries(new FormData(dform))); } catch (x) { if (x.code === 'login') { dlg.close(); return login('خلصت الجلسة، ادخل من جديد.'); } document.getElementById('derr').textContent = x.message; b.disabled = false; } };
+  if (!dlg.open) dlg.showModal();
+}
+const put = u => { const i = D.users.findIndex(x => x.id === u.id); if (i < 0) D.users.unshift(u); else D.users[i] = u; draw(); };
+const packs = () => `<div><label>عدد الأسئلة<input name="n" id="pn" inputmode="numeric" required value="${D.settings.packages[0]?.n || 40}"></label><div class="seg" style="margin-top:8px">${D.settings.packages.map(p => `<button type="button" data-n="${p.n}" data-p="${esc(p.price)}">${p.n}</button>`).join('')}</div></div><label>المبلغ الي دفعه (اختياري)<input name="price" id="pp" maxlength="30" value="${esc(D.settings.packages[0]?.price)}"></label>`;
+dform.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) { document.getElementById('pn').value = b.dataset.n; document.getElementById('pp').value = b.dataset.p; } if (e.target.id === 'gen') document.getElementById('dp').value = newPass(); });
+const passField = (label, v, req) => `<div><label>${label}<input name="pass" id="dp" dir="ltr" autocomplete="off" maxlength="60" value="${v}" ${req ? 'required' : ''}></label><button type="button" id="gen" style="margin-top:8px">ولّد كلمة سر</button></div>`;
+const card = (u, pass) => { const t = `أهلاً ${u.name}، هذا حسابك بلعبة راس براس:\n${location.origin}\nاسم المستخدم: ${u.user}\nكلمة السر: ${pass}\nعدد الأسئلة: ${u.left}\nالحساب يشتغل على جهاز واحد.`; open('الحساب جاهز', `<p>انسخ المعلومات هسه، لأن كلمة السر ما تنعرض مرة ثانية.</p><pre id="ct">${esc(t)}</pre><div class="end2"><button type="button" id="cp">نسخ</button><a class="btn" target="_blank" rel="noopener" href="${waLink(u.phone, t)}">إرسال واتساب</a></div>`, '', null); document.getElementById('cp').onclick = async e => { try { await navigator.clipboard.writeText(t); e.target.textContent = 'انتسخ'; } catch (x) { getSelection().selectAllChildren(document.getElementById('ct')); } }; };
+
+const ACT = {
+  create() { open('حساب جديد', `<label>اسم العميل<input name="name" maxlength="60" required></label><label>رقم الموبايل<input name="phone" dir="ltr" inputmode="tel" maxlength="24" required></label><label>اسم المستخدم (للدخول)<input name="user" autocapitalize="none" autocomplete="off" minlength="3" maxlength="30" required></label>${passField('كلمة السر', newPass(), true)}${packs()}<label>ملاحظة (اختياري)<textarea name="note" rows="2" maxlength="300"></textarea></label>`, 'افتح الحساب', async f => { const u = await api('create', f); put(u); card(u, f.pass); }); },
+  renew(u) { open(`تجديد ${esc(u.name)}`, `<p>باقي له ${u.left} سؤال. الأسئلة الجديدة تنضاف عليهم، وكلها ما طلعتله قبل. إذا الحساب مقفول ينفتح.</p>${packs()}`, 'جدد الاشتراك', async f => { put(await api('renew', { id: u.id, ...f })); dlg.close(); }); },
+  edit(u) { open('تعديل الحساب', `<p>اسم المستخدم: <b>${esc(u.user)}</b></p><label>اسم العميل<input name="name" maxlength="60" required value="${esc(u.name)}"></label><label>رقم الموبايل<input name="phone" dir="ltr" inputmode="tel" maxlength="24" value="${esc(u.phone)}"></label><label>ملاحظة<textarea name="note" rows="2" maxlength="300">${esc(u.note)}</textarea></label>${passField('كلمة سر جديدة (اتركها فارغة إذا ما تريد تغيرها)', '', false)}`, 'حفظ', async f => { const n = await api('update', { id: u.id, ...f }); put(n); f.pass ? card(n, f.pass) : dlg.close(); }); },
+  toggle(u) { open(u.open ? `تقفل حساب ${esc(u.name)}؟` : `تفتح حساب ${esc(u.name)}؟`, `<p>${u.open ? 'يطلع من جهازه وما يكدر يدخل لحد ما تفتحه. أسئلته الباقية تبقى محفوظة.' : `يكدر يدخل ويكمل. باقي له ${u.left} سؤال.`}</p>`, u.open ? 'قفل الحساب' : 'فتح الحساب', async () => { put(await api('update', { id: u.id, open: !u.open })); dlg.close(); }); },
+  more(u) {
+    open(esc(u.name), `<p>انفتح الحساب: ${date(u.created)}. طلعله ${u.seen} سؤال من ${D.total}.</p><div><b>الاشتراكات</b>${u.pays.map(p => `<p>${date(p.at)}: ${p.n} سؤال${p.price ? '، ' + esc(p.price) : ''}</p>`).join('')}</div><div class="end2"><button type="button" id="mk" ${u.online ? '' : 'disabled'}>طلّعه من جهازه</button><button type="button" id="mc" ${u.left ? '' : 'disabled'}>امسح أسئلته الباقية</button><button type="button" id="mr">احذف الحساب</button></div>`, '', null);
+    document.getElementById('mk').onclick = () => open(`تطلّع ${esc(u.name)} من جهازه؟`, '<p>يكدر يدخل مرة ثانية باسمه وكلمة السر.</p>', 'طلّعه', async () => { put(await api('kick', { id: u.id })); dlg.close(); });
+    document.getElementById('mc').onclick = () => open('تمسح أسئلته الباقية؟', `<p>باقي ${esc(u.name)} له ${u.left} سؤال، ويصير صفر. بعدها تكدر تجددله بأسئلة مختلفة عن الي طلعتله.</p>`, 'امسح الباقي', async () => { put(await api('clear', { id: u.id })); dlg.close(); });
+    document.getElementById('mr').onclick = () => open(`تحذف حساب ${esc(u.name)}؟`, '<p>تنحذف معلوماته واشتراكاته وسجل أسئلته، وما ترجع. إذا تريد توقفه بس، استعمل «قفل».</p>', 'احذف نهائياً', async () => { await api('remove', { id: u.id }); D.users = D.users.filter(x => x.id !== u.id); draw(); dlg.close(); });
+  },
+  settings() { const p = [...D.settings.packages, ...Array(Math.max(0, 4 - D.settings.packages.length)).fill({ n: '', price: '' })]; open('الأسعار والواتساب', `<p>هذي تطلع للناس بصفحة الدخول. السعر الفارغ ما يطلع، وعدد الأسئلة الفارغ ينحذف سطره.</p>${p.map((x, i) => `<div class="two2"><label>عدد الأسئلة<input name="n${i}" inputmode="numeric" value="${x.n}"></label><label>السعر<input name="p${i}" maxlength="30" value="${esc(x.price)}"></label></div>`).join('')}<label>رقم الواتساب مع رمز الدولة<input name="contact" dir="ltr" inputmode="tel" required value="${esc(D.settings.contact)}"></label>`, 'حفظ', async f => { D.settings = await api('settings', { contact: f.contact, packages: p.map((_, i) => ({ n: f['n' + i], price: f['p' + i] })).filter(x => x.n.trim()) }); draw(); dlg.close(); }); },
+  async logout() { try { await api('logout', {}); } catch (e) {} login(); }
+};
+adm.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; const id = b.closest('[data-id]')?.dataset.id; ACT[b.dataset.d](id && D.users.find(u => u.id === id)); });
+load();

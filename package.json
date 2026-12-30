@@ -1,0 +1,7 @@
+{
+  "name": "ras-bras",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": { "build:db": "node tools/build.js", "test": "node tools/test-api.mjs" },
+  "dependencies": { "@netlify/blobs": "11.1.15" }
+}
