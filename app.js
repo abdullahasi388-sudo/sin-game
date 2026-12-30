@@ -91,16 +91,16 @@ const app = document.getElementById('app');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const nameOf = (t, i) => t.name.trim() || 'الفريق ' + (i + 1);
 
-const ART = `<svg class="art" viewBox="0 0 560 300" role="img" aria-label="حرفا السين والجيم على بلاطتين">
+const ART = `<svg class="art" viewBox="0 0 560 300" role="img" aria-label="بلاطتان متقابلتان مكتوب على كل واحدة راس">
 <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#23c0ba"/><stop offset="1" stop-color="#0f9492"/></linearGradient><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ee4a62"/><stop offset="1" stop-color="#c02341"/></linearGradient></defs>
-<g transform="translate(395 150) rotate(6)"><path d="M-105-93h210v210h-210z" fill="#053a40"/><rect x="-105" y="-105" width="210" height="210" rx="18" fill="url(#g1)"/><path d="M-60-60H60V60H-60zM0-85L85 0 0 85-85 0z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="4"/><text y="42" text-anchor="middle" font-family="Lalezar,Tahoma" font-size="190" fill="#fff">س</text></g>
-<g transform="translate(160 158) rotate(-8)"><path d="M-105-93h210v210h-210z" fill="#053a40"/><rect x="-105" y="-105" width="210" height="210" rx="18" fill="url(#g2)"/><path d="M-60-60H60V60H-60zM0-85L85 0 0 85-85 0z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="4"/><text y="22" text-anchor="middle" font-family="Lalezar,Tahoma" font-size="190" fill="#fff">ج</text></g></svg>`;
+<g transform="translate(395 150) rotate(6)"><path d="M-105-93h210v210h-210z" fill="#053a40"/><rect x="-105" y="-105" width="210" height="210" rx="18" fill="url(#g1)"/><path d="M-60-60H60V60H-60zM0-85L85 0 0 85-85 0z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="4"/><text y="34" text-anchor="middle" font-family="Lalezar,Tahoma" font-size="112" fill="#fff">راس</text></g>
+<g transform="translate(160 158) rotate(-8)"><path d="M-105-93h210v210h-210z" fill="#053a40"/><rect x="-105" y="-105" width="210" height="210" rx="18" fill="url(#g2)"/><path d="M-60-60H60V60H-60zM0-85L85 0 0 85-85 0z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="4"/><text y="34" text-anchor="middle" font-family="Lalezar,Tahoma" font-size="112" fill="#fff">راس</text></g></svg>`;
 const CO = 'برمجة وتطوير عبدالله العاصي <a href="tel:05362526205" dir="ltr">05362526205</a>';
 
 /* ===== الشاشات ===== */
 function setupView() {
   const seen = used(), u = DB.reduce((n, c) => n + LEVELS.reduce((m, l) => m + c.q[l].filter(x => isSeen(seen, x)).length, 0), 0), ready = S.cats.length === S.nc, avail = DB.filter(c => unused(c.cat).length >= 5).length;
-  return `<header class="hero"><div><h1>سين جيم</h1><p>${DB.length} فئة و${TOTAL} سؤال. كل سؤال يطلع مرة وحدة وما يرجع.</p></div>${ART}</header>
+  return `<header class="hero"><div><h1>راس براس</h1><p>${DB.length} فئة و${TOTAL} سؤال. كل سؤال يطلع مرة وحدة وما يرجع.</p></div>${ART}</header>
 <section class="setup"><div class="wrap"><h2>الفرق</h2><div class="teams"><div class="seg" role="group" aria-label="عدد الفرق">${[2, 3, 4].map(n => `<button id="n${n}" data-a="count" data-v="${n}" aria-pressed="${S.count === n}">${n}</button>`).join('')}</div>
 ${S.names.slice(0, S.count).map((n, i) => `<label>اسم الفريق ${i + 1}<input id="name${i}" data-name="${i}" maxlength="24" value="${esc(n)}"></label>`).join('')}</div>
 <div class="row"><h2>اختاروا ${fat(S.nc)}</h2><div class="seg" role="group" aria-label="عدد الفئات">${SIZES.map(n => `<button id="z${n}" data-a="size" data-v="${n}" aria-pressed="${S.nc === n}" ${avail < n ? 'disabled' : ''}>${n}</button>`).join('')}</div><div><button id="rnd" data-a="random">اختيار عشوائي</button> <button id="clr" data-a="clear" ${S.cats.length ? '' : 'disabled'}>مسح</button></div></div>
@@ -120,7 +120,7 @@ function logView() {
 ${[...by].map(([c, l]) => `<details><summary>${c}<small>${l.length} من 40</small></summary><ol>${l.map(({ x, level }) => `<li><b>${level}</b>${x.img || x.t === 'img' || x.t === 'zoom' ? `<img loading="lazy" src="${x.img || picSrc(x.src)}" alt="">` : ''}<span>${x.q}</span><strong>${x.a}</strong></li>`).join('')}</ol></details>`).join('')}</section><footer>${CO}</footer>`;
 }
 function boardView() {
-  return `<header class="top"><h1>سين جيم</h1><button id="quit" data-a="quit">إنهاء اللعبة</button></header>
+  return `<header class="top"><h1>راس براس</h1><button id="quit" data-a="quit">إنهاء اللعبة</button></header>
 <section class="score">${S.teams.map((t, i) => `<div class="team ${i === S.turn ? 'on' : ''}"><small>${i === S.turn ? 'الدور عليهم' : ''}</small><input id="t${i}" data-team="${i}" maxlength="24" aria-label="اسم الفريق ${i + 1}" value="${esc(t.name)}"><div><button id="m${i}" data-a="adj" data-v="${i},-100" aria-label="نقّص 100 من ${esc(nameOf(t, i))}">−</button><span class="big">${t.score}</span><button id="p${i}" data-a="adj" data-v="${i},100" aria-label="زوّد 100 إلى ${esc(nameOf(t, i))}">+</button></div></div>`).join('')}</section>
 <section class="board${S.cats.length > 8 ? ' two' : ''}" style="--n:${S.cats.length > 8 ? Math.ceil(S.cats.length / 2) : S.cats.length}">${S.cats.map((c, ci) => `<div class="col"><h2>${c}</h2>${LEVELS.map(l => { const k = ci + '-' + l, d = S.done[k]; return `<button class="cell" id="k${k}" data-a="open" data-v="${k}" ${d ? 'disabled' : ''} aria-label="${c} ${l} نقطة${d ? '، انتهى' : ''}">${d ? '' : l}</button>`; }).join('')}</div>`).join('')}</section><footer>${CO}</footer>`;
 }
