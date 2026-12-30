@@ -31,10 +31,18 @@ m = await y('login', { user: 'أحمد', pass: '123456' }); assert.equal(m.left,
 const k = await x('draw', { ...D, level: 300, rid: rid() }); assert.equal(k.code, 'kicked'); assert.equal((await x('ping')).code, 'kicked'); ok('الجهاز الثاني يطلّع الأول ويكمل نفس الجولة');
 const all = []; for (const c of C8) all.push(...await Promise.all([...LV, 500].map(level => y('draw', { ...D, cat: c, level, rid: rid() }))));
 const good = all.filter(d => d.s === 200); assert.equal(good.length, 38); good.forEach(add); assert.ok(all.filter(d => d.s !== 200).every(d => d.code === 'cell')); assert.equal((await y('me')).left, 1);
-assert.equal((await y('end', { gid: 'zz' })).game.id, g1); assert.equal((await y('end', { gid: g1 })).game, null); ok('الجولة 40 سؤال، ومع طلبات سوة تنحسب مرة وحدة');
-const play = async (ag, cs) => { const g = (await ag('start', { cats: cs, names })).game.id; for (const c of cs) for (const level of LV) add(await ag('draw', { cat: c, level, gid: g, rid: rid() })); return ag('end', { gid: g }); };
+const T2 = [{ name: 'أ', score: 700, life: {} }, { name: 'ب', score: 300, life: {} }];
+assert.equal((await y('save', { gid: 'zz', n: 40, teams: T2 })).game.id, g1); assert.equal((await y('save', { gid: g1, n: 12, teams: T2 })).games[0].end, false);
+m = await y('save', { gid: g1, n: 40, teams: T2 }); assert.equal(m.game, null); assert.equal(m.games[0].end, true); assert.equal(m.games[0].teams[0].score, 700); assert.equal((await y('resume', { gid: g1 })).code, 'nogame'); ok('الجولة 40 سؤال، وطلبات سوة تنحسب مرة وحدة، والنتيجة بالسجل');
+const play = async (ag, cs) => { const g = (await ag('start', { cats: cs, names })).game.id; for (const c of cs) for (const level of LV) add(await ag('draw', { cat: c, level, gid: g, rid: rid() })); return ag('save', { gid: g, n: 40, teams: T2 }); };
 assert.equal((await play(y, C8)).left, 0); assert.equal((await y('start', { cats: C8, names })).code, 'done'); ok('من تخلص الجولات يوكف');
-let v = await a('admin/renew', { id: u.id, n: 10 }); assert.equal(v.left, 10); assert.equal((await play(y, C8)).left, 9); assert.equal((await y('log')).list.length, seen.size); ok('التجديد كله أسئلة جديدة');
+// جولتين محفوظات بنفس الفئات: كل وحدة ترجع من مكانها وتكتمل
+let v = await a('admin/renew', { id: u.id, n: 2 }); const C9 = cats.slice(30, 38), G = [];
+for (let i = 0; i < 2; i++) { const g = (await y('start', { cats: C9, names })).game.id; G.push(g); add(await y('draw', { cat: C9[0], level: 100, gid: g, rid: rid() })); m = await y('save', { gid: g, n: 1, turn: 1, teams: [{ name: 'أ', score: 100 * (i + 1) }, { name: 'ب', score: 0 }], exit: true }); assert.equal(m.game, null); }
+assert.equal(m.left, 0); assert.equal(m.games.filter(g => !g.end).length, 2); assert.equal(m.cats.find(c => c.cat === C9[0]).r, 8);
+for (const [i, g] of G.entries()) { m = await y('resume', { gid: g }); assert.equal(m.game.teams[0].score, 100 * (i + 1)); assert.equal(m.game.turn, 1); assert.equal(m.game.last, null); assert.equal(m.left, 0); for (const c of C9) for (const level of LV) if (c !== C9[0] || level !== 100) add(await y('draw', { cat: c, level, gid: g, rid: rid() })); m = await y('save', { gid: g, n: 40, teams: T2 }); assert.equal(m.game, null); }
+ok('حفظ وخروج، والرجوع للجولة من السجل بدون ما تنحسب مرة ثانية');
+v = await a('admin/renew', { id: u.id, n: 10 }); assert.equal(v.left, 10); assert.equal((await play(y, C8)).left, 9); assert.equal((await y('log')).list.length, seen.size); ok('التجديد كله أسئلة جديدة');
 v = await a('admin/clear', { id: u.id }); assert.equal(v.left, 0); v = await a('admin/renew', { id: u.id, n: 15 });
 await a('admin/update', { id: u.id, open: false }); assert.equal((await y('me')).s, 401); assert.equal((await y('login', { user: 'أحمد', pass: '123456' })).code, 'closed');
 await a('admin/update', { id: u.id, open: true, pass: 'newpass1' }); assert.equal((await y('login', { user: 'أحمد', pass: '123456' })).s, 401); assert.equal((await y('login', { user: 'أحمد', pass: 'newpass1' })).left, 15);
@@ -42,10 +50,12 @@ await a('admin/kick', { id: u.id }); assert.equal((await y('me')).s, 401); ok('�
 // أقصى رصيد: كل الجولات تكتمل بدون تكرار حتى مع كل التبديلات
 const w = await a('admin/create', { user: 'full', name: 'f', phone: '1', pass: '123456', n: 60 }); assert.equal((await a('admin/renew', { id: w.id, n: 5 })).s, 400);
 const z = agent(); await z('login', { user: 'full', pass: '123456' }); seen.clear(); let last;
-for (let i = 0; i < 60; i++) { const f = (await z('me')).cats.filter(c => c.n.reduce((p, q) => p + q) >= 5).sort(() => Math.random() - .5).slice(0, 8).map(c => c.cat); assert.equal(f.length, 8); const g = (await z('start', { cats: f, names: ['1', '2', '3', '4'] })).game.id; for (const c of f) for (const level of LV) { add(await z('draw', { cat: c, level, gid: g, rid: rid() })); const q = await z('draw', { cat: c, level, gid: g, rid: rid(), swap: true }); if (q.s === 200) add(q); } last = await z('end', { gid: g }); }
+for (let i = 0; i < 60; i++) { const f = (await z('me')).cats.filter(c => c.n.reduce((p, q) => p + q) >= 5).sort(() => Math.random() - .5).slice(0, 8).map(c => c.cat); assert.equal(f.length, 8); const g = (await z('start', { cats: f, names: ['1', '2', '3', '4'] })).game.id; for (const c of f) for (const level of LV) { add(await z('draw', { cat: c, level, gid: g, rid: rid() })); const q = await z('draw', { cat: c, level, gid: g, rid: rid(), swap: true }); if (q.s === 200) add(q); } last = await z('save', { gid: g, n: 40, teams: [] }); }
 assert.equal(last.left, 0); ok('60 جولة: ' + seen.size + ' سؤال بدون ولا تكرار');
 // حساب ورصيد من النظام القديم (بالأسئلة)
-const old = await store.get('u/' + u.id); delete old.v; Object.assign(old, { quota: 80, used: 0, seen: '', game: { swaps: 2 }, pays: [{ at: 1, n: 80, price: '' }] }); await store.setJSON('u/' + u.id, old); await store.setJSON('settings', { contact: '123456789', packages: [{ n: 40, price: '' }] });
+const v2 = await store.get('u/' + u.id), gg = { id: 'old1', cats: C8, done: ['0-100'], paid: true, swaps: 2, turn: 1, teams: T2 }; delete v2.games; delete v2.cur; await store.setJSON('u/' + u.id, { ...v2, v: 2, game: gg, lastDraw: { rid: 'x', h: v2.seen.slice(0, 6), gid: 'old1', cat: C8[0], level: 100 } });
+await y('login', { user: 'أحمد', pass: 'newpass1' }); m = await y('me'); assert.equal(m.game.id, 'old1'); assert.equal(m.game.last.level, 100); assert.equal(m.games.length, 1); ok('الجولة المفتوحة قبل التحديث تبقى');
+const old = await store.get('u/' + u.id); delete old.v; delete old.games; Object.assign(old, { quota: 80, used: 0, seen: '', game: { swaps: 2 }, pays: [{ at: 1, n: 80, price: '' }] }); await store.setJSON('u/' + u.id, old); await store.setJSON('settings', { contact: '123456789', packages: [{ n: 40, price: '' }] });
 const L = await a('admin/list'), o = L.users.find(q => q.id === u.id); assert.equal(o.left, 2); assert.equal(o.pays[0].q, 80); assert.deepEqual(L.settings.packages.map(q => q.n), [10, 15, 20]); assert.equal(L.settings.contact, '123456789');
 await y('login', { user: 'أحمد', pass: 'newpass1' }); seen.clear(); assert.equal((await play(y, C8)).left, 1); ok('الحساب القديم 80 سؤال صار جولتين');
 ip = '9.9.9.9'; const g = agent(); let c; for (let i = 0; i < 13; i++) c = await g('login', { user: 'أحمد', pass: 'bad' + i }); assert.equal(c.s, 429);

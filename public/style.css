@@ -157,3 +157,8 @@ dialog::backdrop{background:#053a40cc}dialog p{margin:0 0 18px}dialog div{displa
 #tell{max-width:min(92vw,460px)}
 @media(max-width:760px){.in{grid-template-columns:minmax(0,1fr)}.top{flex-wrap:wrap}}
 .cat{min-height:60px;justify-content:center}.go .red{flex:none;white-space:nowrap}
+
+/* سجل الجولات */
+.rounds ul{list-style:none;margin:0 0 26px;padding:0}.rounds li{display:flex;gap:14px;align-items:center;justify-content:space-between;border-top:2px solid var(--pale);padding:12px 0}
+.rounds li div{min-width:0}.rounds li b{font-size:18px;color:inherit}.rounds li small{display:block;font-size:14px;line-height:1.6;overflow-wrap:anywhere}.rounds .red{flex:none}
+.saved{background:var(--pale);border-radius:16px;padding:16px 20px 4px;margin-bottom:26px}.saved ul{margin:8px 0 0}.saved li{border-color:#fff}

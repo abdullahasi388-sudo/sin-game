@@ -6,6 +6,7 @@ import DB from './db.mjs';
 const scrypt = promisify(scryptCb);
 const LEVELS = [100, 200, 300, 400, 500];
 const DAY = 86400;
+const API = '3'; // زيده من تتغير الطلبات بين الصفحة والسيرفر، فالصفحات القديمة المفتوحة تتحدث لحالها
 const NC = 8, CELLS = NC * LEVELS.length; // الجولة: 8 فئات، و40 سؤال
 const SETTINGS = { v: 2, contact: '905362526205', packages: [{ n: 10, price: '' }, { n: 15, price: '' }, { n: 20, price: '' }] };
 
@@ -33,7 +34,7 @@ const setPass = async (u, pass) => {
 const int = (v, min, max, name) => { const n = Number(digits(v)); if (!Number.isInteger(n) || n < min || n > max) throw new Fail(400, 'bad', `${name}: اكتب رقم بين ${min} و${max}.`); return n; };
 const cookies = req => Object.fromEntries((req.headers.get('cookie') || '').split(';').map(c => c.trim().split('=')).filter(c => c.length === 2));
 const cookie = (req, name, val, age) => `${name}=${val}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${new URL(req.url).protocol === 'https:' ? '; Secure' : ''}`;
-const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
+const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-rb': API, ...headers } });
 
 /* ===== التخزين: كل تعديل مشروط بأن الملف ما تغير من قرأناه، فما يضيع رصيد ولا يتكرر سؤال ===== */
 async function edit(store, key, fn, missing) {
@@ -49,11 +50,16 @@ async function edit(store, key, fn, missing) {
   throw new Fail(503, 'busy', 'السيرفر مشغول، جرب مرة ثانية.');
 }
 
-// الحسابات القديمة كان رصيدها بالأسئلة: كل 40 سؤال باقي يصير جولة
+// تحويل الحسابات القديمة. النسخة 1 رصيدها بالأسئلة: كل 40 سؤال باقي يصير جولة. النسخة 2 بيها جولة وحدة مفتوحة بدون سجل
 function norm(u) {
-  if (!u || u.v === 2) return u;
-  u.quota = Math.ceil(Math.max(0, u.quota - u.used) / CELLS); u.used = 0; u.game = null; u.lastDraw = null; u.v = 2;
-  u.pays = u.pays.map(({ n, ...p }) => ({ ...p, q: n })); return u;
+  if (!u || u.v === 3) return u;
+  if (u.v !== 2) {
+    u.quota = Math.ceil(Math.max(0, u.quota - u.used) / CELLS); u.used = 0; u.game = null; u.lastDraw = null;
+    u.pays = u.pays.map(({ n, ...p }) => ({ ...p, q: n }));
+  }
+  const g = u.game, l = u.lastDraw;
+  u.games = g ? [{ ...g, at: u.last, end: false, last: l?.gid === g.id ? { h: l.h, cat: l.cat, level: l.level } : null }] : [];
+  u.cur = g ? g.id : null; delete u.game; u.v = 3; return u;
 }
 const getUser = async (store, id) => norm(await store.get('u/' + id, { type: 'json' }));
 const editUser = (store, id, fn) => edit(store, 'u/' + id, u => fn(norm(u)));
@@ -78,22 +84,34 @@ function check(u, token) {
   if (!u) throw new Fail(401, 'login', 'سجّل دخولك أول.');
   if (!u.sess || u.sess !== sha(token)) throw new Fail(401, 'kicked', u.sess ? 'انفتح حسابك من جهاز ثاني، فطلع من هذا الجهاز.' : 'سجّل دخولك من جديد.');
 }
+const freeOf = c => c.n.reduce((a, b) => a + b, 0) - c.r;
 const mustOpen = u => { if (!u.open) throw new Fail(403, 'closed', 'اشتراكك مقفول. راسلنا حتى نفتحه.'); };
 const left = u => Math.max(0, u.quota - u.used);
-// الجولة المفتوحة مع آخر سؤال، حتى تكمل من نفس المكان على أي جهاز
+const byId = (u, id) => u.games.find(g => g.id === id && !g.end);
+// الجولة المفتوحة مع آخر سؤال إذا بعده ما انحسم، حتى تكمل من نفس المكان على أي جهاز
 function gameOf(u) {
-  const g = u.game; if (!g) return null;
-  const l = u.lastDraw, e = l?.gid === g.id && BY.get(l.h);
-  return { ...g, last: e ? { cat: l.cat, level: l.level, x: strip(e.x) } : null };
+  const g = byId(u, u.cur); if (!g) return null;
+  const e = g.last && BY.get(g.last.h);
+  return { ...g, last: e ? { cat: g.last.cat, level: g.last.level, x: strip(e.x) } : null };
 }
-const mustGame = u => { if (!u.game) throw new Fail(409, 'nogame', 'هذي الجولة انتهت. ابدأ جولة جديدة.'); };
+// أسئلة محجوزة للجولات الي ما خلصت: كم خانة باقية بكل فئة
+function reserved(u) {
+  const m = new Map();
+  for (const g of u.games) if (g.paid && !g.end) g.cats.forEach((c, i) => m.set(c, (m.get(c) || 0) + LEVELS.length - g.done.filter(k => k.startsWith(i + '-')).length));
+  return m;
+}
+const turnOf = (b, g) => Math.max(0, Math.min(g.teams.length - 1, Math.trunc(+b.turn) || 0));
 function teamsOf(b, old) {
   const t = Array.isArray(b.teams) ? b.teams.slice(0, 4) : []; if (t.length !== old.length) return old;
   return t.map(x => ({ name: clean(x?.name, 24), score: Math.max(-99999, Math.min(99999, Math.trunc(+x?.score) || 0)), life: Object.fromEntries(['call', 'opts', 'hint', 'swap'].filter(k => x?.life?.[k] === true).map(k => [k, true])) }));
 }
 function me(u) {
-  const s = seenSet(u);
-  return { name: u.name, user: u.user, open: u.open, quota: u.quota, left: left(u), seen: s.size, total: LIST.length, game: gameOf(u), cats: [...BANK].map(([cat, q]) => ({ cat, n: LEVELS.map(l => q[l].filter(e => !s.has(e.h)).length) })) };
+  const s = seenSet(u), r = reserved(u);
+  return {
+    name: u.name, user: u.user, open: u.open, quota: u.quota, left: left(u), seen: s.size, total: LIST.length, game: gameOf(u),
+    games: u.games.filter(g => g.paid).map(g => ({ id: g.id, at: g.at, end: g.end, cats: g.cats, done: g.done.length, teams: g.teams.map(t => ({ name: t.name, score: t.score })) })),
+    cats: [...BANK].map(([cat, q]) => ({ cat, r: r.get(cat) || 0, n: LEVELS.map(l => q[l].filter(e => !s.has(e.h)).length) }))
+  };
 }
 function pick(u, cat, level) {
   const q = BANK.get(cat), s = seenSet(u);
@@ -126,15 +144,30 @@ const client = {
   async start({ store, req, body }) {
     const s = await session(store, req), cats = [...new Set(Array.isArray(body.cats) ? body.cats.map(String) : [])];
     const names = Array.isArray(body.names) ? body.names.slice(0, 4).map(n => clean(n, 24)) : [];
+    if (!body.cats) throw new Fail(409, 'old', 'الصفحة المفتوحة نسخة قديمة. حدّثوها (Ctrl + F5 على الكمبيوتر) وجربوا.');
     if (cats.length !== NC || !cats.every(c => BANK.has(c)) || names.length < 2) throw new Fail(400, 'bad', 'اختاروا 8 فئات.');
     return me(await editUser(store, s.id, v => {
       check(v, s.token); mustOpen(v); if (!left(v)) throw new Fail(402, 'done', 'خلصت جولات اشتراكك.');
-      const n = me(v).cats; if (cats.some(c => n.find(x => x.cat === c).n.reduce((a, b) => a + b, 0) < LEVELS.length)) throw new Fail(409, 'empty', 'وحدة من الفئات خلصت أسئلتها، اختاروا غيرها.');
+      const n = me(v).cats; if (cats.some(c => freeOf(n.find(x => x.cat === c)) < LEVELS.length)) throw new Fail(409, 'empty', 'وحدة من الفئات خلصت أسئلتها، اختاروا غيرها.');
       // الجولة تنحسب من الرصيد عند فتح أول سؤال، مو عند الضغط على البداية
-      v.game = { id: randomBytes(6).toString('hex'), cats, done: [], paid: false, swaps: names.length, turn: 0, teams: names.map(name => ({ name, score: 0, life: {} })) };
+      v.games = [...v.games.filter(g => g.paid), { id: randomBytes(6).toString('hex'), at: now(), end: false, last: null, cats, done: [], paid: false, swaps: names.length, turn: 0, teams: names.map(name => ({ name, score: 0, life: {} })) }];
+      v.cur = v.games.at(-1).id;
     }));
   },
-  async end({ store, req, body }) { const s = await session(store, req); return me(await editUser(store, s.id, v => { check(v, s.token); if (v.game?.id !== body.gid) return false; v.game = null; v.lastDraw = null; })); },
+  // حفظ النقاط بعد كل سؤال، وعند الخروج. الجولة تبقى بالسجل وتنفتح مرة ثانية من resume
+  async save({ store, req, body }) {
+    const s = await session(store, req);
+    return me(await editUser(store, s.id, v => {
+      check(v, s.token); const g = byId(v, body.gid); if (!g) return false;
+      // حفظ متأخر وصل بعد فتح سؤال جديد ما يغير شي
+      if (body.n === g.done.length) { g.teams = teamsOf(body, g.teams); g.turn = turnOf(body, g); g.last = null; if (g.done.length >= CELLS || body.over) { g.end = true; g.last = null; } }
+      if (g.end || body.exit) { if (v.cur === g.id) v.cur = null; }
+      if (!g.paid && body.exit) v.games = v.games.filter(x => x !== g);
+      const old = v.games.filter(x => x.end).slice(0, -30); v.games = v.games.filter(x => !old.includes(x));
+    }));
+  },
+  async end({ body, ...c }) { return client.save({ ...c, body: { gid: body.gid, exit: true } }); }, // للصفحات القديمة
+  async resume({ store, req, body }) { const s = await session(store, req); return me(await editUser(store, s.id, v => { check(v, s.token); mustOpen(v); if (!byId(v, body.gid)) throw new Fail(409, 'nogame', 'هذي الجولة خلصت.'); v.cur = body.gid; })); },
   async draw({ store, req, body }) {
     const s = await session(store, req), cat = String(body.cat), level = +body.level, rid = String(body.rid || '');
     if (!BANK.has(cat) || !LEVELS.includes(level) || !/^[\w-]{8,40}$/.test(rid)) throw new Fail(400, 'bad', 'طلب غلط.');
@@ -143,22 +176,22 @@ const client = {
       check(v, s.token); mustOpen(v);
       // إعادة نفس الطلب بعد انقطاع النت ترجّع نفس السؤال وما تنحسب مرتين
       if (v.lastDraw?.rid === rid && BY.has(v.lastDraw.h)) { e = BY.get(v.lastDraw.h); return false; }
-      mustGame(v); const g = v.game, key = g.cats.indexOf(cat) + '-' + level;
-      if (g.id !== body.gid) throw new Fail(409, 'nogame', 'هذي الجولة انتهت. ابدأ جولة جديدة.');
+      const g = byId(v, body.gid), key = g && g.cats.indexOf(cat) + '-' + level;
+      if (!g) throw new Fail(409, 'nogame', 'هذي الجولة انتهت. ابدأ جولة جديدة.');
       if (!g.cats.includes(cat)) throw new Fail(400, 'bad', 'هذي الفئة مو بالجولة.');
-      g.teams = teamsOf(body, g.teams); g.turn = Math.max(0, Math.min(g.teams.length - 1, Math.trunc(+body.turn) || 0));
+      g.teams = teamsOf(body, g.teams); g.turn = turnOf(body, g);
       if (body.swap) {
-        const s2 = seenSet(v), free = LEVELS.reduce((n, l) => n + BANK.get(cat)[l].filter(e => !s2.has(e.h)).length, 0), need = LEVELS.filter(l => !g.done.includes(g.cats.indexOf(cat) + '-' + l)).length;
-        if (!g.swaps || v.lastDraw?.gid !== g.id || v.lastDraw.cat !== cat || v.lastDraw.level !== level || free <= need) throw new Fail(409, 'swap', 'التبديل ما متوفر هسه.');
+        const c = me(v).cats.find(c => c.cat === cat);
+        if (!g.swaps || g.last?.cat !== cat || g.last.level !== level || freeOf(c) < 1) throw new Fail(409, 'swap', 'التبديل ما متوفر هسه.');
         g.swaps--; g.teams[g.turn].life.swap = true;
       } else {
         if (g.done.includes(key)) throw new Fail(409, 'cell', 'هذا السؤال انفتح من قبل.');
-        if (!g.paid) { if (!left(v)) throw new Fail(402, 'done', 'خلصت جولات اشتراكك.'); v.used++; g.paid = true; }
+        if (!g.paid) { if (!left(v)) throw new Fail(402, 'done', 'خلصت جولات اشتراكك.'); v.used++; g.paid = true; g.at = now(); }
         g.done.push(key);
       }
-      e = pick(v, cat, level); v.seen += e.h; v.lastDraw = { rid, h: e.h, gid: g.id, cat, level }; v.last = now();
+      e = pick(v, cat, level); v.seen += e.h; v.lastDraw = { rid, h: e.h }; g.last = { h: e.h, cat, level }; v.cur = g.id; v.last = now();
     });
-    return { x: strip(e.x), left: left(v), swaps: v.game?.swaps || 0, n: me(v).cats.find(c => c.cat === cat).n };
+    return { x: strip(e.x), left: left(v), swaps: byId(v, body.gid)?.swaps || 0, ...(({ n, r }) => ({ n, r }))(me(v).cats.find(c => c.cat === cat)) };
   },
   async log({ store, req }) { const { u } = await session(store, req), s = seenSet(u); return LIST.filter(e => s.has(e.h)).map(e => ({ cat: e.cat, level: e.level, q: e.x.q, a: e.x.a, img: e.x.img, src: e.x.src, t: e.x.t })); },
   // سجل النسخة القديمة من اللعبة ينضاف للحساب مرة وحدة، حتى ما يرجع سؤال طلع قبل
@@ -175,7 +208,7 @@ const view = (id, u) => ({ id, user: u.user, name: u.name, phone: u.phone, note:
 const idOf = b => { if (!/^[0-9a-f]{2,240}$/.test(b.id || '')) throw new Fail(400, 'bad', 'طلب غلط.'); return b.id; };
 const fields = (u, b) => { if ('name' in b) { u.name = clean(b.name, 60); if (!u.name) throw new Fail(400, 'bad', 'اكتب اسم العميل.'); } if ('phone' in b) u.phone = clean(b.phone, 24).replace(/[^\d+]/g, ''); if ('note' in b) u.note = clean(b.note, 300); };
 // أقصى جولات جديدة ممكنة بدون تكرار: الجولة 40 سؤال وفوقها 4 تبديلات، ويبقى احتياط حتى دائماً تتوفر 8 فئات
-const roomOf = u => Math.max(0, Math.floor((LIST.length - u.seen.length / 6 - 4 * BANK.size - 7 * 40) / (CELLS + 4)) - left(u));
+const roomOf = u => Math.max(0, Math.floor((LIST.length - u.seen.length / 6 - [...reserved(u).values()].reduce((a, b) => a + b, 0) - 4 * u.games.filter(g => !g.end).length - 4 * BANK.size - 7 * 40) / (CELLS + 4)) - left(u));
 const pay = (u, b) => { const n = int(b.n, 1, 60, 'عدد الجولات'), room = roomOf(u); if (n > room) throw new Fail(400, 'bad', `الأسئلة الجديدة الباقية لهذا العميل تكفي ${room} جولة بس.`); u.quota += n; u.pays = [{ at: now(), n, price: clean(b.price, 30) }, ...u.pays].slice(0, 60); };
 const admin = {
   async list({ store }) {
@@ -186,14 +219,14 @@ const admin = {
   async create({ store, body }) {
     const user = clean(body.user, 30), id = userId(user);
     if (!/^[\p{L}\p{N}_. -]{3,30}$/u.test(user)) throw new Fail(400, 'bad', 'اسم المستخدم من 3 إلى 30، حروف وأرقام بس.');
-    const u = { v: 2, game: null, lastDraw: null, user, name: '', phone: '', note: '', open: true, quota: 0, used: 0, seen: '', sess: null, last: 0, created: now(), pays: [] };
+    const u = { v: 3, games: [], cur: null, lastDraw: null, user, name: '', phone: '', note: '', open: true, quota: 0, used: 0, seen: '', sess: null, last: 0, created: now(), pays: [] };
     fields(u, { name: body.name, phone: body.phone, note: body.note }); pay(u, body); await setPass(u, body.pass || '');
     if (!(await store.setJSON('u/' + id, u, { onlyIfNew: true })).modified) throw new Fail(409, 'exists', 'اسم المستخدم هذا مأخوذ، اختار غيره.');
     return view(id, u);
   },
   async update({ store, body }) { const id = idOf(body); return view(id, await editUser(store, id, async u => { fields(u, body); if (body.pass) await setPass(u, body.pass); if (typeof body.open === 'boolean') { u.open = body.open; if (!u.open) u.sess = null; } })); },
   async renew({ store, body }) { const id = idOf(body); return view(id, await editUser(store, id, u => { pay(u, body); u.open = true; })); },
-  async clear({ store, body }) { const id = idOf(body); return view(id, await editUser(store, id, u => { u.quota = u.used; u.game = null; u.lastDraw = null; })); },
+  async clear({ store, body }) { const id = idOf(body); return view(id, await editUser(store, id, u => { u.quota = u.used; u.games = u.games.filter(g => g.end); u.cur = null; u.lastDraw = null; })); },
   async kick({ store, body }) { const id = idOf(body); return view(id, await editUser(store, id, u => { u.sess = null; })); },
   async remove({ store, body }) { await store.delete('u/' + idOf(body)); return { ok: true }; },
   async settings({ store, body }) {
