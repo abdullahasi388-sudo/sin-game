@@ -158,3 +158,4 @@ dialog::backdrop{background:#053a40cc}dialog p{margin:0 0 18px}dialog div{displa
 .go span small{display:block;font-size:13px;color:var(--pale)}
 #tell{max-width:min(92vw,460px)}
 @media(max-width:760px){.in{grid-template-columns:minmax(0,1fr)}.top{flex-wrap:wrap}}
+.cat{min-height:60px;justify-content:center}.go .red{flex:none;white-space:nowrap}
