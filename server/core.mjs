@@ -204,17 +204,36 @@ const device = req => { const a = req.headers.get('user-agent') || ''; return (/
 
 /* ===== الأدمن ===== */
 const settings = async store => { const s = await store.get('settings', { type: 'json' }) || {}; return s.v === 2 ? { ...SETTINGS, ...s } : { ...SETTINGS, contact: s.contact || SETTINGS.contact }; };
-const view = (id, u) => ({ id, user: u.user, name: u.name, phone: u.phone, note: u.note, open: u.open, quota: u.quota, used: u.used, left: left(u), seen: u.seen.length / 6, online: !!u.sess, device: u.sess ? u.device : '', last: u.last, created: u.created, pays: u.pays });
+// كم سؤال جديد باقي بكل فئة. خلصت: ما تكفي جولة (أقل من 5). قربت: أقل من 15، يعني جولتين أو أقل
+const OUT = 5, LOW = 15;
+const catsLeft = u => { const s = seenSet(u), r = reserved(u); return [...BANK].map(([cat, q]) => ({ cat, total: LEVELS.reduce((n, l) => n + q[l].length, 0), left: LEVELS.reduce((n, l) => n + q[l].filter(e => !s.has(e.h)).length, 0) - (r.get(cat) || 0) })); };
+const view = (id, u) => { const c = catsLeft(u); return { ...base(id, u), out: c.filter(x => x.left < OUT).length, low: c.filter(x => x.left >= OUT && x.left < LOW).length }; };
+const base = (id, u) => ({ id, user: u.user, name: u.name, phone: u.phone, note: u.note, open: u.open, quota: u.quota, used: u.used, left: left(u), seen: u.seen.length / 6, online: !!u.sess, device: u.sess ? u.device : '', last: u.last, created: u.created, pays: u.pays });
 const idOf = b => { if (!/^[0-9a-f]{2,240}$/.test(b.id || '')) throw new Fail(400, 'bad', 'طلب غلط.'); return b.id; };
 const fields = (u, b) => { if ('name' in b) { u.name = clean(b.name, 60); if (!u.name) throw new Fail(400, 'bad', 'اكتب اسم العميل.'); } if ('phone' in b) u.phone = clean(b.phone, 24).replace(/[^\d+]/g, ''); if ('note' in b) u.note = clean(b.note, 300); };
 // أقصى جولات جديدة ممكنة بدون تكرار: الجولة 40 سؤال وفوقها 4 تبديلات، ويبقى احتياط حتى دائماً تتوفر 8 فئات
-const roomOf = u => Math.max(0, Math.floor((LIST.length - u.seen.length / 6 - [...reserved(u).values()].reduce((a, b) => a + b, 0) - 4 * u.games.filter(g => !g.end).length - 4 * BANK.size - 7 * 40) / (CELLS + 4)) - left(u));
+const roomOf = u => Math.max(0, Math.floor((LIST.length - [...seenSet(u)].filter(h => BY.has(h)).length - [...reserved(u).values()].reduce((a, b) => a + b, 0) - 4 * u.games.filter(g => !g.end).length - 4 * BANK.size - 7 * 40) / (CELLS + 4)) - left(u));
 const pay = (u, b) => { const n = int(b.n, 1, 60, 'عدد الجولات'), room = roomOf(u); if (n > room) throw new Fail(400, 'bad', `الأسئلة الجديدة الباقية لهذا العميل تكفي ${room} جولة بس.`); u.quota += n; u.pays = [{ at: now(), n, price: clean(b.price, 30) }, ...u.pays].slice(0, 60); };
+const must = async (store, id) => { const u = await getUser(store, id); if (!u) throw new Fail(404, 'missing', 'هذا الحساب مو موجود.'); return u; };
+async function everyone(store) {
+  const { blobs } = await store.list({ prefix: 'u/' }), out = [];
+  for (let i = 0; i < blobs.length; i += 25) out.push(...await Promise.all(blobs.slice(i, i + 25).map(async b => [b.key.slice(2), await getUser(store, b.key.slice(2))])));
+  return out.filter(x => x[1]);
+}
 const admin = {
-  async list({ store }) {
-    const { blobs } = await store.list({ prefix: 'u/' }), out = [];
-    for (let i = 0; i < blobs.length; i += 25) out.push(...await Promise.all(blobs.slice(i, i + 25).map(async b => { const u = norm(await store.get(b.key, { type: 'json' })); return u && view(b.key.slice(2), u); })));
-    return { users: out.filter(Boolean).sort((a, b) => b.created - a.created), settings: await settings(store), total: LIST.length };
+  async list({ store }) { return { users: (await everyone(store)).map(([id, u]) => view(id, u)).sort((a, b) => b.created - a.created), settings: await settings(store), total: LIST.length }; },
+  // حالة الفئات: لعميل واحد، أو لكل العملاء سوة
+  async cats({ store, body }) {
+    if (body.id) return { cats: catsLeft(await must(store, idOf(body))) };
+    const all = (await everyone(store)).map(([, u]) => [u.name, new Map(catsLeft(u).map(c => [c.cat, c.left]))]);
+    return { users: all.length, cats: catsLeft({ seen: '', games: [] }).map(({ cat, total }) => { const l = all.map(([name, m]) => ({ name, left: m.get(cat) })).sort((a, b) => a.left - b.left); return { cat, total, left: l[0]?.left ?? total, who: l[0]?.name || '', out: l.filter(x => x.left < OUT).length, low: l.filter(x => x.left >= OUT && x.left < LOW).length }; }) };
+  },
+  // الأسئلة الي طلعت مع أجوبتها، لعميل واحد أو لكل العملاء (ومنهم المحذوفين)
+  async seen({ store, body }) {
+    const n = new Map(), add = h => n.set(h, (n.get(h) || 0) + 1);
+    if (body.id) seenSet(await must(store, idOf(body))).forEach(add);
+    else { for (const [, u] of await everyone(store)) seenSet(u).forEach(add); const a = await store.get('archive', { type: 'json' }); if (a) seenSet(a).forEach(h => n.has(h) || n.set(h, 0)); }
+    return { list: LIST.filter(e => n.has(e.h)).map(e => ({ cat: e.cat, level: e.level, q: e.x.q, a: e.x.a, file: e.x.img || e.x.src || '', n: n.get(e.h) })) };
   },
   async create({ store, body }) {
     const user = clean(body.user, 30), id = userId(user);
@@ -228,7 +247,10 @@ const admin = {
   async renew({ store, body }) { const id = idOf(body); return view(id, await editUser(store, id, u => { pay(u, body); u.open = true; })); },
   async clear({ store, body }) { const id = idOf(body); return view(id, await editUser(store, id, u => { u.quota = u.used; u.games = u.games.filter(g => g.end); u.cur = null; u.lastDraw = null; })); },
   async kick({ store, body }) { const id = idOf(body); return view(id, await editUser(store, id, u => { u.sess = null; })); },
-  async remove({ store, body }) { await store.delete('u/' + idOf(body)); return { ok: true }; },
+  async remove({ store, body }) {
+    const u = await must(store, idOf(body));
+    if (u.seen) await edit(store, 'archive', a => { a.seen = [...new Set([...seenSet(a), ...seenSet(u)])].join(''); }, { seen: '' }); // الي طلع يبقى محفوظ حتى بعد حذف الحساب
+    await store.delete('u/' + idOf(body)); return { ok: true }; },
   async settings({ store, body }) {
     const contact = clean(body.contact, 24).replace(/\D/g, ''), packages = (Array.isArray(body.packages) ? body.packages : []).slice(0, 8).map(p => ({ n: int(p.n, 1, 60, 'عدد الجولات'), price: clean(p.price, 30) }));
     if (contact.length < 8) throw new Fail(400, 'bad', 'رقم الواتساب ناقص.');
