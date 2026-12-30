@@ -98,15 +98,16 @@ function loginView() {
 <div class="buy"><h2>ما عندك حساب؟</h2><p>راسلنا واختار عدد الأسئلة، ونفتحلك حساب باسمك.</p>${INFO.packages.length ? `<ul>${INFO.packages.map(x => `<li><b>${x.n}</b> سؤال${x.price ? `<span>${esc(x.price)}</span>` : ''}</li>`).join('')}</ul>` : ''}${INFO.contact ? `<a class="btn" target="_blank" rel="noopener" href="${wa('مرحبا، أريد حساب بلعبة راس براس')}">راسلنا واتساب</a>` : ''}</div></div><p class="co">${CO}</p></section>`;
 }
 const renewBox = () => `<div class="renew"><h2>خلصت أسئلة اشتراكك</h2><p>جدد الاشتراك وتجيك أسئلة جديدة ما طلعتلك قبل.</p><a class="btn" target="_blank" rel="noopener" href="${wa(`مرحبا، أريد أجدد اشتراكي بلعبة راس براس. اسم المستخدم: ${ME.user}`)}">جدد عن طريق واتساب</a></div>`;
+const games = n => n === 1 ? 'لعبة وحدة' : n === 2 ? 'لعبتين' : n + (n > 10 ? ' لعبة' : ' ألعاب');
 function setupView() {
   const ready = S.cats.length === S.nc, avail = ME.cats.filter(c => unused(c.cat) >= 5).length, need = S.nc * 5;
-  return `<header class="hero"><div><h1>راس براس</h1><p>أهلاً ${esc(ME.name)}. كل سؤال يطلع مرة وحدة وما يرجع.</p><div class="acc"><span><b>${ME.left}</b> سؤال باقي من ${ME.quota}</span><button id="logout" data-a="logout">خروج</button></div></div>${ART}</header>
+  return `<header class="hero"><div><h1>راس براس</h1><p>أهلاً ${esc(ME.name)}. كل سؤال يطلع مرة وحدة وما يرجع.</p><div class="acc"><span><b>${ME.left}</b> سؤال باقي من ${ME.quota}</span>${ME.left >= need ? `<span>يكفي ${games(Math.floor(ME.left / need))} بـ${fat(S.nc)}</span>` : ''}<button id="logout" data-a="logout">خروج</button></div></div>${ART}</header>
 <section class="setup"><div class="wrap">${ME.left ? '' : renewBox()}<h2>الفرق</h2><div class="teams"><div class="seg" role="group" aria-label="عدد الفرق">${[2, 3, 4].map(n => `<button id="n${n}" data-a="count" data-v="${n}" aria-pressed="${S.count === n}">${n}</button>`).join('')}</div>
 ${S.names.slice(0, S.count).map((n, i) => `<label>اسم الفريق ${i + 1}<input id="name${i}" data-name="${i}" maxlength="24" value="${esc(n)}"></label>`).join('')}</div>
 <div class="row"><h2>اختاروا ${fat(S.nc)}</h2><div class="seg" role="group" aria-label="عدد الفئات">${SIZES.map(n => `<button id="z${n}" data-a="size" data-v="${n}" aria-pressed="${S.nc === n}" ${avail < n ? 'disabled' : ''}>${n}</button>`).join('')}</div><div><button id="rnd" data-a="random">اختيار عشوائي</button> <button id="clr" data-a="clear" ${S.cats.length ? '' : 'disabled'}>مسح</button></div></div>
 ${GROUPS.map(([g, rs]) => `<h3>${g}</h3><div class="cats">${rs.map(n => [ME.cats.find(c => c.cat === n), ME.cats.findIndex(c => c.cat === n)]).map(([c, i]) => {
     const on = S.cats.includes(c.cat), left = unused(c.cat);
-    return `<button class="cat" id="c${i}" data-a="cat" data-v="${i}" aria-pressed="${on}" ${left < 5 || (ready && !on) ? 'disabled' : ''}>${c.cat}<small>${left < 5 ? 'خلصت أسئلتها' : 'باقي ' + left + ' سؤال'}</small></button>`;
+    return `<button class="cat" id="c${i}" data-a="cat" data-v="${i}" aria-pressed="${on}" ${left < 5 || (ready && !on) ? 'disabled' : ''}>${c.cat}${left < 5 ? '<small>خلصت أسئلتها</small>' : ''}</button>`;
   }).join('')}</div>`).join('')}
 <div class="hist"><p class="left">طلعلك ${ME.seen} سؤال، وما راح يرجعون.</p><button id="tolog" data-a="log">الأسئلة الي طلعت</button></div><p class="co">${CO}</p></div></section>
 <div class="go"><div><span>${S.cats.length} من ${fat(S.nc)}${ME.left && ME.left < need ? `<small>هاللعبة بيها ${need} سؤال وباقي لك ${ME.left}، فتوكف من يخلصون.</small>` : ''}</span><button id="start" class="red" data-a="start" ${ready && ME.left ? '' : 'disabled'}>ابدأ اللعبة</button></div></div>`;
