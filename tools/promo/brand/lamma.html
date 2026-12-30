@@ -1,0 +1,8 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><link rel="stylesheet" href="../lib.css"><style>html,body{height:1080px;background:#ffd23f}svg{position:absolute;inset:0}</style>
+<svg viewBox="0 0 1080 1080" id="s"></svg><script>
+// لمّة: ناس حول طاولة من فوق، والاسم بالنص
+const C = ['#e0261c', '#12a5a3', '#ff8a3d', '#fff4d6'], n = 8, R = 442, I = '#15110e';
+let h = '';
+for (let i = 0; i < n; i++) { const a = (i + .5) / n * 360; h += `<g transform="rotate(${a} 540 540) translate(540 ${540 - R})"><ellipse cy="26" rx="112" ry="58" fill="${C[i % 4]}" stroke="${I}" stroke-width="14"/><circle r="55" fill="${C[i % 4]}" stroke="${I}" stroke-width="14"/></g>`; }
+document.getElementById('s').innerHTML = h + `<circle cx="540" cy="540" r="376" fill="${I}"/><text x="540" y="664" text-anchor="middle" font-family="Lalezar" font-size="410" fill="#fff4d6">لمّة</text>`;
+</script></html>
