@@ -1,12 +1,13 @@
-// يبني db.js من ملفات الأسئلة q1..q14.txt ويفحصها
+// يبني db.mjs من ملفات الأسئلة q1..q15.txt ويفحصها
 // الصيغة: سؤال|جواب|خطأ|خطأ|خطأ|بديل،بديل،بديل  — وسطر # ينقل للمستوى التالي
 // سطر قصير «سؤال|جواب|بدائل»: الخيارات الغلط تنسحب من أجوبة نفس الفئة
 // وبعد اسم الفئة ممكن سطر «!نوع مجلد نص السؤال»، والأسطر تبدي بـ | وملفاتها مرقمة بالتسلسل
 // و{pic:مجلد} قبل السؤال تربطه بصورة، و{n:41} تحدد رقم ملف الصورة
 // "=7" تولّد بدائل الرقم تلقائياً، و"y1945" بدائل السنة
-const fs = require('fs'), path = require('path');
+// q15.txt خريطة الحروف: «!grid الوصف»، وكل سطر مستوى بيه 8 أسماء، و«اسم:وصف» يغير الوصف، وسطر ~ أسماء ممنوع تطلع بالصدفة
+const fs = require('fs'), path = require('path'), grid = require('./grid.js');
 const norm = s => s.replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/[^\p{L}\p{N}+#]/gu, '');
-const COUNT = 84; // عدد الفئات
+const COUNT = 94; // عدد الفئات
 const LV = [100, 200, 300, 400, 500];
 const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const U = ['صفر', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
@@ -32,17 +33,26 @@ const two = n => String(n).padStart(2, '0');
 // اختيار ثابت للخيارات الغلط، حتى ما تتغير بكل بناء
 function wrong(x, lv, c) {
   const bad = new Set([x.a, ...x.alt].map(norm)), out = [], h = s => { let v = 7; for (const ch of s) v = (v * 31 + ch.codePointAt(0)) >>> 0; return v; };
-  const all = LV.flatMap(l => c.q[l].map(y => ({ a: y.a, d: Math.abs(l - lv), h: h(x.k + y.a) }))).sort((p, q) => p.d - q.d || p.h - q.h);
+  const all = LV.flatMap(l => c.q[l].map(y => ({ a: y.a, d: x.t === 'grid' ? Math.abs(y.a.replace(/ /g, '').length - x.a.replace(/ /g, '').length) : Math.abs(l - lv), h: h(x.k + y.a) }))).sort((p, q) => p.d - q.d || p.h - q.h);
   for (const y of all) if (out.length < 3 && !bad.has(norm(y.a))) { out.push(y.a); bad.add(norm(y.a)); }
   return out;
 }
-for (let f = 1; f <= 14; f++) {
+for (let f = 1; f <= 15; f++) {
   const p = path.join(__dirname, `q${f}.txt`); if (!fs.existsSync(p)) continue;
   for (const r of fs.readFileSync(p, 'utf8').split('\n')) {
     if (!r.trim()) continue;
     if (r[0] === '@') { li = 0; num = 0; dir = null; c = { cat: r.slice(1).trim(), q: Object.fromEntries(LV.map(l => [l, []])) }; db.push(c); continue; }
     if (r.trim() === '#') { li++; continue; }
     if (r[0] === '!') { const m = r.match(/^!(\S+) (.*)$/), md = /^[a-z]/.test(m[2]); dir = { t: m[1], d: md ? m[2].split(' ')[0] : '', q: md ? m[2].replace(/^\S+ /, '') : m[2] }; continue; }
+    if (dir?.t === 'grid') {
+      if (r[0] === '~') { c.near = r.slice(1).split('،'); continue; }
+      for (const y of r.split('،')) {
+        const [a, d] = y.split(':').map(s => s.trim()), len = a.replace(/ /g, '').length, w = a.split(' ').length, k = c.cat + ':' + a;
+        if (seen.has(norm(k))) err.push('مكرر: ' + k); seen.set(norm(k), 1);
+        c.q[LV[li]].push({ q: `جدوا ${d || dir.q}: ${w > 1 ? (w === 2 ? 'كلمتان' : w + ' كلمات') + ' متلاصقة، ' : ''}${len} ${len > 10 ? 'حرف' : 'حروف'}`, a, alt: [], k, t: 'grid' }); n++;
+      }
+      li++; continue;
+    }
     let pre = r.match(/^\{(\w+):([^}]*)\}/); const no = pre && pre[1] === 'n' ? +pre[2] : 0; if (no) pre = null; // {n:41} يحدد رقم الملف
     if (dir || pre || r.split('|').length === 3) {
       const x = r.replace(/^\{[^}]*\}/, '').split('|').map(s => s.trim()); num++;
@@ -90,6 +100,7 @@ for (const r of fs.readFileSync(path.join(__dirname, 'levels.txt'), 'utf8').spli
 place();
 for (const c of db) if (new Set(LV.flatMap(l => c.q[l])).size !== 40) err.push('ترتيب ناقص: ' + c.cat);
 for (const c of db) for (const l of LV) for (const x of c.q[l]) if (!x.options) { x.options = [x.a, ...wrong({ ...x, k: x.k || x.q }, l, c)]; if (x.options.length !== 4) err.push('خيارات ناقصة: ' + x.a); }
+for (const c of db) for (const l of LV) for (const x of c.q[l]) if (x.t === 'grid') { try { Object.assign(x, grid(c.cat, x.a, l, [...LV.flatMap(l => c.q[l].map(y => y.a)), ...(c.near || [])])); } catch (e) { err.push(e.message); } }
 for (const c of db) for (const l of LV) if (c.q[l].length !== 8) err.push(`عدد: ${c.cat} ${l} = ${c.q[l].length}`);
 // مقارنة مع كل الأسئلة القديمة (tools/old) حتى لا يرجع سؤال قديم
 const W = q => new Set(q.replace(/[؟«»:]/g, '').split(' ').filter(w => w.length > 3).map(norm));
