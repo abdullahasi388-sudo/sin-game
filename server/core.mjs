@@ -15,6 +15,7 @@ const hash6 = k => { let a = 2166136261, b = 5381; for (const ch of k) { a = Mat
 const BANK = new Map(DB.map(c => [c.cat, Object.fromEntries(LEVELS.map(l => [l, c.q[l].map(x => ({ x, h: hash6(x.k || x.img || x.q), was: x.was ? hash6(x.was) : null }))]))]));
 const LIST = [...BANK].flatMap(([cat, q]) => LEVELS.flatMap(level => q[level].map(e => ({ ...e, cat, level }))));
 const BY = new Map(LIST.map(e => [e.h, e])), WAS = new Map(LIST.filter(e => e.was).map(e => [e.was, e.h]));
+const AT = new Map(); for (const e of LIST) { const k = [e.cat, e.x.a, e.x.img || e.x.src || ''].join('|'); AT.set(k, [...(AT.get(k) || []), e]); }
 const seenSet = u => new Set(u.seen.match(/.{6}/g) || []);
 const strip = ({ was, ...x }) => x;
 
@@ -237,6 +238,13 @@ const admin = {
     if (body.id) seenSet(await must(store, idOf(body))).forEach(add);
     else { for (const [, u] of await everyone(store)) seenSet(u).forEach(add); const a = await store.get('archive', { type: 'json' }); if (a) seenSet(a).forEach(h => n.has(h) || n.set(h, 0)); }
     return { list: LIST.filter(e => n.has(e.h)).map(e => ({ cat: e.cat, level: e.level, q: e.x.q, a: e.x.a, file: e.x.img || e.x.src || '', n: n.get(e.h) })) };
+  },
+  // نقل الي طلع من موقع ثاني: أسطر ملف «الأسئلة الي طلعت» [الفئة، السؤال، الجواب، الملف]، والي طلع هنا يبقى
+  async addseen({ store, body }) {
+    const id = idOf(body), found = new Set(); let miss = 0;
+    for (const x of (Array.isArray(body.list) ? body.list : []).slice(0, 1000)) { const [cat, q, a, f] = (Array.isArray(x) ? x : []).map(String), l = AT.get([cat, a, f || ''].join('|')) || [], e = l.find(e => e.x.q === q) || (f || l.length === 1 ? l[0] : null); e ? found.add(e.h) : miss++; }
+    let added = 0; const u = await editUser(store, id, u => { const s = seenSet(u), n = [...found].filter(h => !s.has(h)); added = n.length; if (!added) return false; u.seen += n.join(''); });
+    return { u: view(id, u), found: found.size, added, miss };
   },
   async create({ store, body }) {
     const user = clean(body.user, 30), id = userId(user);
