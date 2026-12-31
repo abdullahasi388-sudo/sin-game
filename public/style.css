@@ -161,7 +161,7 @@ dialog::backdrop{background:#053a40cc}dialog p{margin:0 0 18px}dialog div{displa
 /* سجل الجولات */
 .rounds ul{list-style:none;margin:0 0 26px;padding:0}.rounds li{display:flex;gap:14px;align-items:center;justify-content:space-between;border-top:2px solid var(--pale);padding:12px 0}
 .rounds li div{min-width:0}.rounds li b{font-size:18px;color:inherit}.rounds li small{display:block;font-size:14px;line-height:1.6;overflow-wrap:anywhere}.rounds .red{flex:none}
-.saved{background:var(--pale);border-radius:16px;padding:16px 20px 4px;margin-bottom:26px}.saved ul{margin:8px 0 0}.saved li{border-color:#fff}
+.rounds li p{display:flex;flex-wrap:wrap;gap:8px;margin:0;flex:none}@media(max-width:760px){.rounds li{flex-direction:column;align-items:stretch}}
 
 /* خريطة الحروف */
 .card .grid{width:min(100%,600px,50vh);min-width:min(100%,300px);aspect-ratio:1;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}

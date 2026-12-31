@@ -168,6 +168,8 @@ const client = {
   },
   async end({ body, ...c }) { return client.save({ ...c, body: { gid: body.gid, exit: true } }); }, // للصفحات القديمة
   async resume({ store, req, body }) { const s = await session(store, req); return me(await editUser(store, s.id, v => { check(v, s.token); mustOpen(v); if (!byId(v, body.gid)) throw new Fail(409, 'nogame', 'هذي الجولة خلصت.'); v.cur = body.gid; })); },
+  // مسح جولة من السجل: أسئلتها تبقى محسوبة طالعة، ورصيدها ما يرجع
+  async drop({ store, req, body }) { const s = await session(store, req); return me(await editUser(store, s.id, v => { check(v, s.token); const n = v.games.length; v.games = v.games.filter(g => g.id !== body.gid); if (v.cur === body.gid) v.cur = null; if (v.games.length === n) return false; })); },
   async draw({ store, req, body }) {
     const s = await session(store, req), cat = String(body.cat), level = +body.level, rid = String(body.rid || '');
     if (!BANK.has(cat) || !LEVELS.includes(level) || !/^[\w-]{8,40}$/.test(rid)) throw new Fail(400, 'bad', 'طلب غلط.');
