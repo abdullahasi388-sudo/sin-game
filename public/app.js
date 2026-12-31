@@ -163,10 +163,12 @@ function mediaView(o) {
   return '';
 }
 // شبكة الحروف: العمود 0 على اليمين. الاسم ينتعلم عليه من ينكشف الجواب أو من يسحبون عليه
-const bar = (n, [r, c], [y, x], k) => `<line class="${k}" x1="${n - c - .5}" y1="${r + .5}" x2="${n - x - .5}" y2="${y + .5}"/>`;
+const bar = (n, [r, c], [y, x], k) => `<line class="${k}" x1="${n - c - .5}" y1="${r + .5}" x2="${n - x - .499}" y2="${y + .5}"/>`;
+// أول حرف يبين دايماً، ومع «ال» يبين الحرف الي بعدها هم. زر المساعدة يعلّم مكانه بالشبكة
+const startOf = a => a.replace(/ /g, '').match(/^(ال)?./)[0];
 function gridView(o) {
   const n = o.g.length, [r, c, a, b] = o.at, L = o.a.replace(/ /g, '').length - 1;
-  return `<svg id="grid" class="grid${o.show ? ' done' : ''}${n > 9 ? ' big' : ''}" viewBox="0 0 ${n} ${n}" role="img" aria-label="شبكة حروف">${o.show ? bar(n, [r, c], [r + a * L, c + b * L], 'hit') : ''}<g id="mark"></g>${o.g.map((s, r) => [...s].map((x, c) => `<text x="${n - c - .5}" y="${r + .5}">${x}</text>`).join('')).join('')}</svg>${o.show ? '' : '<small class="tip">اسحبوا على الاسم من أول حرف إلى آخر حرف</small>'}`;
+  return `<svg id="grid" class="grid${o.show ? ' done' : ''}${n > 9 ? ' big' : ''}" viewBox="0 0 ${n} ${n}" role="img" aria-label="شبكة حروف">${o.show ? bar(n, [r, c], [r + a * L, c + b * L], 'hit') : o.hint ? bar(n, [r, c], [r, c], 'hit') : ''}<g id="mark"></g>${o.g.map((s, r) => [...s].map((x, c) => `<text x="${n - c - .5}" y="${r + .5}">${x}</text>`).join('')).join('')}</svg>${o.show ? '' : '<small class="tip">اسحبوا على الاسم من أول حرف إلى آخر حرف</small>'}`;
 }
 function paintGrid() {
   const s = document.getElementById('grid'), o = S.open; if (!s || o.show) return;
@@ -184,11 +186,11 @@ function paintGrid() {
   };
 }
 function questionView() {
-  const o = S.open, t = S.teams[S.turn], h = o.t === 'grid' ? { label: 'أول حرف', ch: o.a[0] } : firstLetter(o.a, o.options), life = (k, txt) => `<button id="L${k}" data-a="life" data-v="${k}" ${t.life[k] || o.show ? 'disabled' : ''}>${txt}</button>`;
+  const o = S.open, t = S.teams[S.turn], grid = o.t === 'grid', h = grid ? { label: 'يبدأ بـ', ch: startOf(o.a) } : firstLetter(o.a, o.options), life = (k, txt) => `<button id="L${k}" data-a="life" data-v="${k}" ${t.life[k] || o.show ? 'disabled' : ''}>${txt}</button>`;
   return `<section class="q"><header class="qh"><div><h2>${o.cat}، ${o.level} نقطة</h2><p>الدور على ${esc(nameOf(t, S.turn))}</p></div><button id="time" data-a="pause" aria-label="المؤقت، اضغط للإيقاف أو التشغيل"></button></header>
-<div class="card">${mediaView(o)}${o.show ? `<p class="sm">${o.q}</p><p class="ans">${o.a}</p>${o.alt?.length ? `<div class="alt"><b>تنقبل أيضاً</b><div>${o.alt.map(x => `<span>${x}</span>`).join('')}</div></div>` : ''}${o.credit ? `<p class="credit">${o.t === 'snd' ? 'الصوت' : 'الصورة'}: ${esc(o.credit)}${o.img ? '، مقصوصة من ويكيميديا كومنز' : ''}</p>` : ''}` : `<p class="txt">${o.q}</p>${o.hint ? `<div class="hint">${h.label}<b>${h.ch}</b></div>` : ''}${o.opts ? `<div class="opts">${o.opts.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`}
+<div class="card">${mediaView(o)}${o.show ? `<p class="sm">${o.q}</p><p class="ans">${o.a}</p>${o.alt?.length ? `<div class="alt"><b>تنقبل أيضاً</b><div>${o.alt.map(x => `<span>${x}</span>`).join('')}</div></div>` : ''}${o.credit ? `<p class="credit">${o.t === 'snd' ? 'الصوت' : 'الصورة'}: ${esc(o.credit)}${o.img ? '، مقصوصة من ويكيميديا كومنز' : ''}</p>` : ''}` : `<p class="txt">${o.q}</p>${o.hint || grid ? `<div class="hint">${h.label}<b>${h.ch}</b></div>` : ''}${o.opts ? `<div class="opts">${o.opts.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`}
 ${o.call > 0 && !o.show ? `<div class="call"><h2>اتصال بصديق</h2><span class="big" id="callT">${o.call}</span><button id="endcall" data-a="endcall">إنهاء المكالمة</button></div>` : ''}</div>
-<div><div class="tools">${life('call', 'اتصال بصديق')}${life('opts', 'خيارات')}${life('hint', 'أول حرف')}<button id="swap" data-a="swap" ${o.show || !canSwap() ? 'disabled' : ''}>بدّل السؤال</button><button id="show" data-a="show">${o.show ? 'رجوع للسؤال' : 'كشف الجواب'}</button></div>
+<div><div class="tools">${life('call', 'اتصال بصديق')}${life('opts', 'خيارات')}${life('hint', grid ? 'مكان أول حرف' : 'أول حرف')}<button id="swap" data-a="swap" ${o.show || !canSwap() ? 'disabled' : ''}>بدّل السؤال</button><button id="show" data-a="show">${o.show ? 'رجوع للسؤال' : 'كشف الجواب'}</button></div>
 <div class="who"><h3>منو جاوب صح؟</h3><div>${S.teams.map((x, i) => `<button id="w${i}" data-a="win" data-v="${i}" aria-pressed="${o.win === i}">${esc(nameOf(x, i))}</button>`).join('')}<button id="w-1" data-a="win" data-v="-1" aria-pressed="${o.win === -1}">محد جاوب</button><button id="next" class="red" data-a="next" ${o.win === null ? 'disabled' : ''}>التالي</button></div></div></div></section>`;
 }
 function endView() {

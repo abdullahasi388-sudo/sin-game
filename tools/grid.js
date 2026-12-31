@@ -3,7 +3,7 @@
 const flat = s => s.replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ /g, '');
 const DIR = { h: [0, 1], v: [1, 0], d: [1, 1], e: [1, -1], H: [0, -1], V: [-1, 0], D: [-1, -1], E: [-1, 1] }; // العمود 0 على اليمين
 const ALL = Object.values(DIR);
-const LEVEL = { 100: [7, 'hv', .1], 200: [8, 'hvd', .2], 300: [9, 'vdeE', .3], 400: [10, 'deHVE', .4], 500: [12, 'deHVDE', .5] };
+const LEVEL = { 100: [7, 'hv', .05], 200: [8, 'hv', .1], 300: [9, 'hvd', .15], 400: [10, 'vde', .2], 500: [12, 'deHV', .3] };
 const ABC = 'ابتجحخدرزسشصضطعغفقكلمنهويةاليمنرو';
 const RUDE = ['كس', 'زب', 'طيز', 'نيك', 'قحب', 'عرص', 'خرا', 'زنا', 'لوط', 'شرموط', 'منيوك', 'كلب', 'حمار', 'كفر', 'الله']; // ما تطلع بالصدفة
 function rng(s) { let v = 2166136261; for (const ch of s) v = Math.imul(v ^ ch.codePointAt(0), 16777619); return n => { v = v + 0x6D2B79F5 | 0; let t = Math.imul(v ^ v >>> 15, 1 | v); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) % n; }; }
