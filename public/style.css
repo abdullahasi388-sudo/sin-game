@@ -170,3 +170,8 @@ dialog::backdrop{background:#053a40cc}dialog p{margin:0 0 18px}dialog div{displa
 .grid.done{cursor:default;width:min(100%,420px,42vh)}
 .card .tip{font-size:16px}.card:has(.grid){gap:12px;padding-block:18px}.card:has(.grid) .hint{order:-1;padding:0 20px}.card:has(.grid) .hint b{font-size:34px}.card:has(.grid) .txt{order:-2;font-size:clamp(20px,3vw,32px)}
 .grid.big text{font-size:.54px}
+
+/* ترتيب وحروف مخربطة وسموا خمسة */
+.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}.tiles span{background:var(--pale);border-radius:12px;padding:10px 20px;font-size:clamp(18px,2.6vw,28px);font-weight:600}
+.tiles.mix span{background:var(--deep);color:#fff;min-width:clamp(44px,7vw,78px);padding:8px 6px;font:400 clamp(30px,5vw,54px)/1.4 Lalezar}
+.card:has(.tiles) .txt{order:-1}.card .ans.long{font-size:clamp(24px,3.6vw,42px);line-height:1.5}#go10{font:400 28px Lalezar;padding:10px 34px}

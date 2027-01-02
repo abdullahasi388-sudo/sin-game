@@ -11,14 +11,15 @@ const NC = 8; // كل جولة 8 فئات و40 سؤال
 const fat = n => n + (n > 10 ? ' فئة' : ' فئات');
 const LEVELS = [100, 200, 300, 400, 500];
 const GROUPS = [
+  ['ألعاب سريعة', 'سموا خمسة|رتبوهم|حروف مخربطة'],
   ['خريطة الحروف', 'حروف اللاعبين|حروف المسلسلات السورية|حروف المدن|حروف الدول|حروف إسلامية|حروف الممثلين|حروف الأندية|حروف الحيوانات|حروف الأكلات|حروف السيارات'],
   ['إسلاميات', 'الأنبياء والرسل|قصص القرآن|القرآن الكريم|السيرة النبوية|الصحابة|التاريخ الإسلامي|غزوات ومعارك|أركان وعبادات|علماء المسلمين|مساجد ومقدسات|نساء في الإسلام|أحاديث وأذكار|معاني كلمات القرآن'],
-  ['كرة ورياضة', 'كرة القدم|كأس العالم|نجوم الكرة|دوريات وأندية|دوري أبطال أوروبا|مدربون|مسيرة لاعب|رقم اللاعب|اسم اللاعب|من سجل الهدف|ريال مدريد|برشلونة|رياضات متنوعة'],
+  ['كرة ورياضة', 'كرة القدم|كأس العالم|نجوم الكرة|دوريات وأندية|دوري أبطال أوروبا|مدربون|مسيرة لاعب|رقم اللاعب|اسم اللاعب|انتقالات اللاعبين|شعارات الأندية|من سجل الهدف|ريال مدريد|برشلونة|رياضات متنوعة'],
   ['خمن الصورة', 'من هو اللاعب|من عيونه|خمن الممثل الأجنبي|خمن الممثل التركي|خمن الممثل العربي|خمن الملعب|خمن المكان|خمن الفيلم|زووم'],
   ['جغرافيا وتاريخ', 'الجغرافيا والعواصم|الدول العربية|تاريخ العالم|معالم حول العالم|أعلام وعملات|بحار ومحيطات|سياحة وسفر|عالم الطيران|ما هي الدولة|ما هي المدينة|رؤساء الدول|الحرب العالمية|لغات ولهجات|أعلام|خرائط|جوازات'],
-  ['ثقافة وعلوم', 'العلوم والطبيعة|الفضاء والكواكب|عالم الحيوان|جسم الإنسان والطب|أدب ولغة عربية|تقنية واختراعات|رياضيات وذكاء|معلومات عامة'],
+  ['ثقافة وعلوم', 'العلوم والطبيعة|الفضاء والكواكب|عالم الحيوان|جسم الإنسان والطب|أدب ولغة عربية|تقنية واختراعات|رياضيات وذكاء|شعارات الشركات|معلومات عامة'],
   ['دراسة ومهن', 'طب الأسنان|مصطلحات الصيدلة|هندسة الحاسوب|التمريض'],
-  ['ترفيه ومنوعات', 'شخصيات مشهورة|أفلام ومسلسلات|ممثلون سوريون|ممثلون أتراك|باب الحارة|الزير سالم|طقم فنان عربي|أنمي|ألعاب الفيديو|عالم السيارات|أكلات ومطبخ|ألغاز وأمثال'],
+  ['ترفيه ومنوعات', 'شخصيات مشهورة|أفلام ومسلسلات|لهجة سورية|ممثلون سوريون|ممثلون أتراك|باب الحارة|الزير سالم|طقم فنان عربي|أنمي|ألعاب الفيديو|عالم السيارات|أكلات ومطبخ|ألغاز وأمثال'],
   ['ولا كلمة ورسم', 'ولا كلمة|ولا كلمة عامة|ولا كلمة أمثال|ولا كلمة كروية|رسم'],
   ['ألغاز وتركيز', 'بدون نقاط|كلمات معكوسة|لون الصورة|ركز شوي']
 ].map(([g, l]) => [g, l.split('|')]);
@@ -26,7 +27,7 @@ const GROUPS = [
 /* ===== الاتصال بالسيرفر =====
    الأسئلة والرصيد وسجل الي طلع كلها محفوظة بالحساب. السؤال ينحسب بالسيرفر قبل ما يظهر، فلا يرجع أبداً. */
 let ME = null, INFO = { contact: '', packages: [] }, LOG = null, busy = false, note = '';
-const API = '4'; // لازم يطابق API بملف server/core.mjs
+const API = '5'; // لازم يطابق API بملف server/core.mjs
 class ApiError extends Error {}
 async function api(path, body) {
   let r, d;
@@ -104,7 +105,7 @@ const CO = 'برمجة وتطوير عبدالله العاصي <a href="tel:053
 /* ===== الشاشات ===== */
 function loginView() {
   const p = INFO.packages.filter(x => x.price);
-  return `<header class="hero"><div><h1>راس براس</h1><p>لعبة أسئلة عربية، فريق ضد فريق. 94 فئة وأكثر من 3700 سؤال.</p></div>${ART}</header>
+  return `<header class="hero"><div><h1>راس براس</h1><p>لعبة أسئلة عربية، فريق ضد فريق. 101 فئة وأكثر من 4000 سؤال.</p></div>${ART}</header>
 <section class="setup"><div class="wrap in"><form id="login"><h2>تسجيل الدخول</h2>${note ? `<p class="note" role="alert">${esc(note)}</p>` : ''}
 <label>اسم المستخدم<input id="user" name="user" autocomplete="username" autocapitalize="none" maxlength="30" required></label><label>كلمة السر<input id="pass" name="pass" type="password" autocomplete="current-password" autocapitalize="none" dir="ltr" maxlength="60" required></label><button type="button" id="eye">أظهر كلمة السر</button><button id="go" class="red">دخول</button><small>الحساب يشتغل على جهاز واحد. إذا دخلت من جهاز ثاني، يطلع من الأول.</small></form>
 <div class="buy"><h2>ما عندك حساب؟</h2><p>راسلنا واختار باقتك، ونفتحلك حساب باسمك. كل جولة 8 فئات و40 سؤال.</p>${INFO.packages.length ? `<ul>${INFO.packages.map(x => `<li><b>${x.n}</b> ${jword(x.n)}${x.price ? `<span>${esc(x.price)}</span>` : ''}</li>`).join('')}</ul>` : ''}${INFO.contact ? `<a class="btn" target="_blank" rel="noopener" href="${wa('مرحبا، أريد حساب بلعبة راس براس')}">راسلنا واتساب</a>` : ''}</div></div><p class="co">${CO}</p></section>`;
@@ -153,6 +154,7 @@ const picSrc = s => window.PICS?.[s] ? 'data:image/svg+xml,' + encodeURIComponen
 // صورة أو صوت أو تمثيل أو رسم، حسب نوع السؤال
 function mediaView(o) {
   if (o.t === 'grid') return gridView(o);
+  if (o.l && !o.show) return `<div class="tiles ${o.t}">${o.l.map(x => `<span>${x}</span>`).join('')}</div>`;
   if (o.img) return `<img class="eye" src="${o.img}" alt="صورة عين شخص مشهور">`;
   if (o.t === 'snd') return `<button id="play" class="play" data-a="play">${sound && !sound.paused ? 'وقّف الصوت' : 'اسمع الصوت'}</button>`;
   if (o.t === 'act' || o.t === 'draw') {
@@ -186,11 +188,11 @@ function paintGrid() {
   };
 }
 function questionView() {
-  const o = S.open, t = S.teams[S.turn], grid = o.t === 'grid', h = grid ? { label: 'يبدأ بـ', ch: startOf(o.a) } : firstLetter(o.a, o.options), life = (k, txt) => `<button id="L${k}" data-a="life" data-v="${k}" ${t.life[k] || o.show ? 'disabled' : ''}>${txt}</button>`;
+  const o = S.open, t = S.teams[S.turn], grid = o.t === 'grid', h = grid ? { label: 'يبدأ بـ', ch: startOf(o.a) } : firstLetter(o.t === 'five' ? o.options[0] : o.a, o.t === 'five' ? [] : o.options), life = (k, txt) => `<button id="L${k}" data-a="life" data-v="${k}" ${t.life[k] || o.show ? 'disabled' : ''}>${txt}</button>`;
   return `<section class="q"><header class="qh"><div><h2>${o.cat}، ${o.level} نقطة</h2><p>الدور على ${esc(nameOf(t, S.turn))}</p></div><button id="time" data-a="pause" aria-label="المؤقت، اضغط للإيقاف أو التشغيل"></button></header>
-<div class="card">${mediaView(o)}${o.show ? `<p class="sm">${o.q}</p><p class="ans">${o.a}</p>${o.alt?.length ? `<div class="alt"><b>تنقبل أيضاً</b><div>${o.alt.map(x => `<span>${x}</span>`).join('')}</div></div>` : ''}${o.credit ? `<p class="credit">${o.t === 'snd' ? 'الصوت' : 'الصورة'}: ${esc(o.credit)}${o.img ? '، مقصوصة من ويكيميديا كومنز' : ''}</p>` : ''}` : `<p class="txt">${o.q}</p>${o.hint || grid ? `<div class="hint">${h.label}<b>${h.ch}</b></div>` : ''}${o.opts ? `<div class="opts">${o.opts.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`}
+<div class="card">${mediaView(o)}${o.show ? `<p class="sm">${o.q}</p><p class="ans${o.a.length > 30 ? ' long' : ''}">${o.a}</p>${o.alt?.length ? `<div class="alt"><b>تنقبل أيضاً</b><div>${o.alt.map(x => `<span>${x}</span>`).join('')}</div></div>` : ''}${o.credit ? `<p class="credit">${o.t === 'snd' ? 'الصوت' : 'الصورة'}: ${esc(o.credit)}${o.img ? '، مقصوصة من ويكيميديا كومنز' : ''}</p>` : ''}` : `<p class="txt">${o.q}</p>${o.t === 'five' && o.paused && o.time === 10 ? '<button id="go10" class="red" data-a="pause">ابدأ العشر ثواني</button>' : ''}${o.hint || grid ? `<div class="hint">${h.label}<b>${h.ch}</b></div>` : ''}${o.opts ? `<div class="opts">${o.opts.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`}
 ${o.call > 0 && !o.show ? `<div class="call"><h2>اتصال بصديق</h2><span class="big" id="callT">${o.call}</span><button id="endcall" data-a="endcall">إنهاء المكالمة</button></div>` : ''}</div>
-<div><div class="tools">${life('call', 'اتصال بصديق')}${life('opts', 'خيارات')}${life('hint', grid ? 'مكان أول حرف' : 'أول حرف')}<button id="swap" data-a="swap" ${o.show || !canSwap() ? 'disabled' : ''}>بدّل السؤال</button><button id="show" data-a="show">${o.show ? 'رجوع للسؤال' : 'كشف الجواب'}</button></div>
+<div><div class="tools">${life('call', 'اتصال بصديق')}${life('opts', o.t === 'five' ? 'مثالين' : 'خيارات')}${life('hint', grid ? 'مكان أول حرف' : 'أول حرف')}<button id="swap" data-a="swap" ${o.show || !canSwap() ? 'disabled' : ''}>بدّل السؤال</button><button id="show" data-a="show">${o.show ? 'رجوع للسؤال' : 'كشف الجواب'}</button></div>
 <div class="who"><h3>منو جاوب صح؟</h3><div>${S.teams.map((x, i) => `<button id="w${i}" data-a="win" data-v="${i}" aria-pressed="${o.win === i}">${esc(nameOf(x, i))}</button>`).join('')}<button id="w-1" data-a="win" data-v="-1" aria-pressed="${o.win === -1}">محد جاوب</button><button id="next" class="red" data-a="next" ${o.win === null ? 'disabled' : ''}>التالي</button></div></div></div></section>`;
 }
 function endView() {
@@ -211,8 +213,8 @@ function paintTime() {
   const el = document.getElementById('time'), o = S.open;
   if (!el) return;
   el.textContent = o.paused ? 'Ⅱ' : o.time;
-  el.style.setProperty('--p', o.time / 60 * 100 + '%');
-  el.classList.toggle('end', o.time <= 10);
+  el.style.setProperty('--p', o.time / (o.t === 'five' ? 10 : 60) * 100 + '%');
+  el.classList.toggle('end', o.time <= (o.t === 'five' ? 3 : 10));
 }
 setInterval(() => {
   const o = ME && S.open;
@@ -264,7 +266,7 @@ function ask(text, yes) {
   document.getElementById('askNo').onclick = () => d.close();
   d.showModal();
 }
-const newOpen = (cat, level, key, x) => (hush(), lines = [], { cat, level, key, q: x.q, a: x.a, options: x.options, alt: x.alt || [], img: x.img, k: x.k, t: x.t, src: x.src, g: x.g, at: x.at, peek: false, credit: x.credit, time: 60, show: false, win: null, opts: null, hint: false, call: 0, paused: false });
+const newOpen = (cat, level, key, x) => (hush(), lines = [], { cat, level, key, q: x.q, a: x.a, options: x.options, alt: x.alt || [], img: x.img, k: x.k, t: x.t, src: x.src, g: x.g, at: x.at, l: x.l, peek: false, credit: x.credit, time: x.t === 'five' ? 10 : 60, show: false, win: null, opts: null, hint: false, call: 0, paused: x.t === 'five' });
 // رقم الطلب ينحفظ لحد ما يوصل الجواب: إذا انقطع النت وأعدتوا، يجي نفس السؤال وما ينقص الرصيد مرتين
 let pending = null;
 async function draw(cat, level, swap = false) {

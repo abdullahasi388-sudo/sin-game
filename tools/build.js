@@ -1,13 +1,14 @@
-// يبني db.mjs من ملفات الأسئلة q1..q15.txt ويفحصها
+// يبني db.mjs من ملفات الأسئلة q1..q16.txt ويفحصها
 // الصيغة: سؤال|جواب|خطأ|خطأ|خطأ|بديل،بديل،بديل  — وسطر # ينقل للمستوى التالي
 // سطر قصير «سؤال|جواب|بدائل»: الخيارات الغلط تنسحب من أجوبة نفس الفئة
 // وبعد اسم الفئة ممكن سطر «!نوع مجلد نص السؤال»، والأسطر تبدي بـ | وملفاتها مرقمة بالتسلسل
 // و{pic:مجلد} قبل السؤال تربطه بصورة، و{n:41} تحدد رقم ملف الصورة
 // "=7" تولّد بدائل الرقم تلقائياً، و"y1945" بدائل السنة
 // q15.txt خريطة الحروف: «!grid الوصف»، وكل سطر مستوى بيه 8 أسماء، و«اسم:وصف» يغير الوصف، وسطر ~ أسماء ممنوع تطلع بالصدفة
+// q16.txt: «!five» سموا خمسة (أمثلة)، «!order» ترتيب (مكتوب بالترتيب الصحيح)، «!mix» حروف مخربطة
 const fs = require('fs'), path = require('path'), grid = require('./grid.js');
 const norm = s => s.replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/[^\p{L}\p{N}+#]/gu, '');
-const COUNT = 94; // عدد الفئات
+const COUNT = 101; // عدد الفئات
 const LV = [100, 200, 300, 400, 500];
 const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const U = ['صفر', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
@@ -37,12 +38,13 @@ function wrong(x, lv, c) {
   for (const y of all) if (out.length < 3 && !bad.has(norm(y.a))) { out.push(y.a); bad.add(norm(y.a)); }
   return out;
 }
-for (let f = 1; f <= 15; f++) {
+for (let f = 1; f <= 16; f++) {
   const p = path.join(__dirname, `q${f}.txt`); if (!fs.existsSync(p)) continue;
   for (const r of fs.readFileSync(p, 'utf8').split('\n')) {
     if (!r.trim()) continue;
     if (r[0] === '@') { li = 0; num = 0; dir = null; c = { cat: r.slice(1).trim(), q: Object.fromEntries(LV.map(l => [l, []])) }; db.push(c); continue; }
     if (r.trim() === '#') { li++; continue; }
+    if (/^!(five|order|mix)$/.test(r.trim())) { dir = { t: r.trim().slice(1) }; continue; }
     if (r[0] === '!') { const m = r.match(/^!(\S+) (.*)$/), md = /^[a-z]/.test(m[2]); dir = { t: m[1], d: md ? m[2].split(' ')[0] : '', q: md ? m[2].replace(/^\S+ /, '') : m[2] }; continue; }
     if (dir?.t === 'grid') {
       if (r[0] === '~') { c.near = r.slice(1).split('،'); continue; }
@@ -52,6 +54,20 @@ for (let f = 1; f <= 15; f++) {
         c.q[LV[li]].push({ q: `جدوا ${d || dir.q}: ${w > 1 ? (w === 2 ? 'كلمتان' : w + ' كلمات') + ' متلاصقة، ' : ''}${len} ${len > 10 ? 'حرف' : 'حروف'}`, a, alt: [], k, t: 'grid' }); n++;
       }
       li++; continue;
+    }
+    if (['five', 'order', 'mix'].includes(dir?.t)) {
+      const [d, a] = r.split('|').map(s => s.trim()), t = dir.t, l = t === 'mix' ? [...a] : a.split('،'), k = c.cat + ':' + (t === 'mix' ? a : d);
+      if (l.length !== { five: 5, order: 4 }[t] && t !== 'mix') err.push('عدد: ' + r);
+      if (seen.has(norm(k))) err.push('مكرر: ' + k); seen.set(norm(k), 1);
+      const x = { q: { five: 'اذكروا ', order: 'رتبوا ', mix: 'رتبوا الحروف: ' }[t] + d, a: t === 'five' ? 'مثلاً: ' + l.join('، ') : t === 'order' ? l.join(' ثم ') : a, alt: [], k, t };
+      if (t === 'five') x.options = l.slice(0, 2);
+      else {
+        // خلط ثابت، وما يطلع مثل الأصل ولا مقلوبه
+        let v = 7; for (const ch of k) v = (v * 31 + ch.codePointAt(0)) >>> 0; const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { v = (v * 1103515245 + 12345) >>> 0; const j = (v >>> 8) % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+        const ban = new Set([l.join(), [...l].reverse().join()]), next = () => { let m; do m = mix(l); while (ban.has(m.join())); ban.add(m.join()); return m; };
+        x.l = next(); if (t === 'order') x.options = [x.a, next(), next(), next()].map(m => Array.isArray(m) ? m.join(' ثم ') : m);
+      }
+      c.q[LV[li]].push(x); n++; continue;
     }
     let pre = r.match(/^\{(\w+):([^}]*)\}/); const no = pre && pre[1] === 'n' ? +pre[2] : 0; if (no) pre = null; // {n:41} يحدد رقم الملف
     if (dir || pre || r.split('|').length === 3) {
