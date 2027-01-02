@@ -1,4 +1,4 @@
-// يبني db.mjs من ملفات الأسئلة q1..q17.txt ويفحصها
+// يبني db.mjs من ملفات الأسئلة q1..q18.txt ويفحصها
 // الصيغة: سؤال|جواب|خطأ|خطأ|خطأ|بديل،بديل،بديل  — وسطر # ينقل للمستوى التالي
 // سطر قصير «سؤال|جواب|بدائل»: الخيارات الغلط تنسحب من أجوبة نفس الفئة
 // وبعد اسم الفئة ممكن سطر «!نوع مجلد نص السؤال»، والأسطر تبدي بـ | وملفاتها مرقمة بالتسلسل
@@ -9,7 +9,7 @@
 // q16.txt: «!five» سموا خمسة (أمثلة)، «!order» ترتيب (مكتوب بالترتيب الصحيح)، «!mix» حروف مخربطة
 const fs = require('fs'), path = require('path'), grid = require('./grid.js');
 const norm = s => s.replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/[^\p{L}\p{N}+#]/gu, '');
-const COUNT = 110; // عدد الفئات
+const COUNT = 114; // عدد الفئات
 const LV = [100, 200, 300, 400, 500];
 const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const U = ['صفر', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
@@ -39,7 +39,7 @@ function wrong(x, lv, c) {
   for (const y of all) if (out.length < 3 && !bad.has(norm(y.a))) { out.push(y.a); bad.add(norm(y.a)); }
   return out;
 }
-for (let f = 1; f <= 17; f++) {
+for (let f = 1; f <= 18; f++) {
   const p = path.join(__dirname, `q${f}.txt`); if (!fs.existsSync(p)) continue;
   for (const r of fs.readFileSync(p, 'utf8').split('\n')) {
     if (!r.trim()) continue;
