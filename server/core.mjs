@@ -6,7 +6,7 @@ import DB from './db.mjs';
 const scrypt = promisify(scryptCb);
 const LEVELS = [100, 200, 300, 400, 500];
 const DAY = 86400;
-const API = '5'; // زيده من تتغير الطلبات بين الصفحة والسيرفر، فالصفحات القديمة المفتوحة تتحدث لحالها
+const API = '6'; // زيده من تتغير الطلبات بين الصفحة والسيرفر، فالصفحات القديمة المفتوحة تتحدث لحالها
 const NC = 8, CELLS = NC * LEVELS.length; // الجولة: 8 فئات، و40 سؤال
 const SETTINGS = { v: 2, contact: '905362527205', packages: [{ n: 10, price: '' }, { n: 15, price: '' }, { n: 20, price: '' }] };
 

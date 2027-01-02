@@ -2,6 +2,7 @@
 @font-face{font-family:Lalezar;src:url(fonts/lalezar-la.woff2);unicode-range:U+0000-00FF,U+2000-206F;font-display:swap}
 @font-face{font-family:Readex;src:url(fonts/readex-ar.woff2);font-weight:160 700;unicode-range:U+0600-06FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC;font-display:swap}
 @font-face{font-family:Readex;src:url(fonts/readex-la.woff2);font-weight:160 700;unicode-range:U+0000-00FF,U+2000-206F;font-display:swap}
+@font-face{font-family:Readex;src:url(fonts/readex-ex.woff2);font-weight:160 700;unicode-range:U+0100-02FF,U+1E00-1EFF;font-display:swap}
 :root{color-scheme:light;--deep:#07525a;--night:#053a40;--tile:#12a5a3;--pale:#d9f3f0;--red:#d42b48;--ink:#0b2b2f;--white:#fff;
 --star:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88' fill='none' stroke='%23fff' stroke-opacity='.11' stroke-width='2'%3E%3Cpath d='M22 22h44v44H22zM44 13l31 31-31 31-31-31zM44 0v13M44 75v13M0 44h13M75 44h13'/%3E%3C/svg%3E")}
 *{box-sizing:border-box;min-width:0}
@@ -175,3 +176,5 @@ dialog::backdrop{background:#053a40cc}dialog p{margin:0 0 18px}dialog div{displa
 .tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}.tiles span{background:var(--pale);border-radius:12px;padding:10px 20px;font-size:clamp(18px,2.6vw,28px);font-weight:600}
 .tiles.mix span{background:var(--deep);color:#fff;min-width:clamp(44px,7vw,78px);padding:8px 6px;font:400 clamp(30px,5vw,54px)/1.4 Lalezar}
 .card:has(.tiles) .txt{order:-1}.card .ans.long{font-size:clamp(24px,3.6vw,42px);line-height:1.5}#go10{font:400 28px Lalezar;padding:10px 34px}
+
+.ban{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}.ban span{background:#fbe4e8;color:#8d1029;border-radius:12px;padding:6px 16px;font-size:clamp(17px,2.2vw,24px);font-weight:600;text-decoration:line-through}
