@@ -1,4 +1,4 @@
-// يبني db.mjs من ملفات الأسئلة q1..q18.txt ويفحصها
+// يبني db.mjs من ملفات الأسئلة q1..q19.txt ويفحصها
 // الصيغة: سؤال|جواب|خطأ|خطأ|خطأ|بديل،بديل،بديل  — وسطر # ينقل للمستوى التالي
 // سطر قصير «سؤال|جواب|بدائل»: الخيارات الغلط تنسحب من أجوبة نفس الفئة
 // وبعد اسم الفئة ممكن سطر «!نوع مجلد نص السؤال»، والأسطر تبدي بـ | وملفاتها مرقمة بالتسلسل
@@ -6,10 +6,11 @@
 // "=7" تولّد بدائل الرقم تلقائياً، و"y1945" بدائل السنة
 // q15.txt خريطة الحروف: «!grid الوصف»، وكل سطر مستوى بيه 8 أسماء، و«اسم:وصف» يغير الوصف، وسطر ~ أسماء ممنوع تطلع بالصدفة
 // q17.txt: «!taboo» كلمة|ممنوعات، «!guess» سؤال|رقم|وحدة، «!first» حدث=سنة (الأقدم أول)، «!aya» بداية الآية|تكملتها|السورة
+// q19.txt: «!odd» الدخيل|الثلاثة|السبب، «!letter» الحرف|المطلوب|أمثلة
 // q16.txt: «!five» سموا خمسة (أمثلة)، «!order» ترتيب (مكتوب بالترتيب الصحيح)، «!mix» حروف مخربطة
 const fs = require('fs'), path = require('path'), grid = require('./grid.js');
 const norm = s => s.replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/[^\p{L}\p{N}+#]/gu, '');
-const COUNT = 114; // عدد الفئات
+const COUNT = 122; // عدد الفئات
 const LV = [100, 200, 300, 400, 500];
 const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const U = ['صفر', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
@@ -39,13 +40,13 @@ function wrong(x, lv, c) {
   for (const y of all) if (out.length < 3 && !bad.has(norm(y.a))) { out.push(y.a); bad.add(norm(y.a)); }
   return out;
 }
-for (let f = 1; f <= 18; f++) {
+for (let f = 1; f <= 19; f++) {
   const p = path.join(__dirname, `q${f}.txt`); if (!fs.existsSync(p)) continue;
   for (const r of fs.readFileSync(p, 'utf8').split('\n')) {
     if (!r.trim()) continue;
     if (r[0] === '@') { li = 0; num = 0; dir = null; c = { cat: r.slice(1).trim(), q: Object.fromEntries(LV.map(l => [l, []])) }; db.push(c); continue; }
     if (r.trim() === '#') { li++; continue; }
-    if (/^!(five|order|mix|taboo|guess|first|aya)$/.test(r.trim())) { dir = { t: r.trim().slice(1) }; continue; }
+    if (/^!(five|order|mix|taboo|guess|first|aya|odd|letter)$/.test(r.trim())) { dir = { t: r.trim().slice(1) }; continue; }
     if (r[0] === '!') { const m = r.match(/^!(\S+) (.*)$/), md = /^[a-z]/.test(m[2]); dir = { t: m[1], d: md ? m[2].split(' ')[0] : '', q: md ? m[2].replace(/^\S+ /, '') : m[2] }; continue; }
     if (dir?.t === 'grid') {
       if (r[0] === '~') { c.near = r.slice(1).split('،'); continue; }
@@ -56,8 +57,8 @@ for (let f = 1; f <= 18; f++) {
       }
       li++; continue;
     }
-    if (['taboo', 'guess', 'first', 'aya'].includes(dir?.t)) {
-      const p = r.split('|').map(s => s.trim()), t = dir.t, k = c.cat + ':' + p[0]; let x;
+    if (['taboo', 'guess', 'first', 'aya', 'odd', 'letter'].includes(dir?.t)) {
+      const p = r.split('|').map(s => s.trim()), t = dir.t, k = c.cat + ':' + p[0] + (dir.t === 'letter' ? ':' + p[1] : ''); let x;
       if (seen.has(norm(k))) err.push('مكرر: ' + k); seen.set(norm(k), 1);
       if (t === 'taboo') x = { q: 'وصفوا الكلمة لفريقكم بدون ما تقولون الكلمات الممنوعة', a: p[0], l: p[1].split('،') };
       if (t === 'aya') x = { q: `أكملوا الآية: ﴿${p[0]} ...﴾`, a: p[1], more: 'سورة ' + p[2] };
@@ -72,7 +73,14 @@ for (let f = 1; f <= 18; f++) {
         const h = [...r].reduce((v, ch) => (v * 31 + ch.codePointAt(0)) >>> 0, 7) % 3, n = e.map(x => x[0]);
         x = { q: 'أيهم صار أول؟', a: n[0], l: [...n.slice(h), ...n.slice(0, h)], options: [n[0], n[1 + h % 2]], more: [...e].sort((a, b) => a[1] - b[1]).map(x => x.join(': ')).join('، ') };
       }
-      c.q[LV[li]].push({ ...x, alt: [], k, t }); n++; continue;
+      // الدخيل: الدخيل|الثلاثة الباقين|السبب، ومكانه بينهم يتغير
+      if (t === 'odd') {
+        const o = p[1].split('،'), h = [...r].reduce((v, ch) => (v * 31 + ch.codePointAt(0)) >>> 0, 7), l = [...o]; l.splice(h % 4, 0, p[0]); if (new Set(l).size !== 4) err.push('خيارات: ' + r);
+        x = { q: 'منو الدخيل بينهم؟', a: p[0], l, options: [p[0], o[h % 3]], more: p[2] };
+      }
+      // تحدي الحرف: الحرف|الأشياء المطلوبة|مثال لكل وحدة
+      if (t === 'letter') { const e = p[2].split('،'); if (e.length !== 4) err.push('عدد: ' + r); x = { q: `بحرف ${p[0]}: ${p[1]}`, a: 'مثلاً: ' + e.join('، '), options: e.slice(0, 2) }; }
+      c.q[LV[li]].push({ ...x, alt: [], k, t: { odd: 'first', letter: 'five' }[t] || t }); n++; continue;
     }
     if (['five', 'order', 'mix'].includes(dir?.t)) {
       const [d, a] = r.split('|').map(s => s.trim()), t = dir.t, l = t === 'mix' ? [...a] : a.split('،'), k = c.cat + ':' + (t === 'mix' ? a : d);
